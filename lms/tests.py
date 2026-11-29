@@ -26,7 +26,7 @@ from lms.models import (
 )
 
 PASSWORD = "Daftar-Test-2026!"
-SECRET = "JBSWY3DPEHPK3PXP"
+SECRET = pyotp.random_base32()
 
 
 def sign_in(client, username):
