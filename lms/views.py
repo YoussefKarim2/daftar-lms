@@ -1,15 +1,37 @@
+from datetime import timedelta
+
 import bleach
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from accounts.models import User
 from accounts.permissions import admin_required, staff_required
 
 from .audit import record
-from .forms import AnnouncementForm, GradeForm, MaterialForm
-from .models import AuditEvent, Course, Enrolment, Grade
+from .forms import (
+    AnnouncementForm,
+    AttendanceSessionForm,
+    CourseForm,
+    GradeForm,
+    MaterialForm,
+    QuestionForm,
+    QuizForm,
+)
+from .models import (
+    Announcement,
+    AttendanceRecord,
+    AttendanceSession,
+    AuditEvent,
+    Course,
+    Enrolment,
+    Grade,
+    Quiz,
+    QuizAttempt,
+)
+from .notify import enrolled_students, notify
 
 ALLOWED_TAGS = ["p", "br", "strong", "em", "ul", "ol", "li", "a", "code"]
 ALLOWED_ATTRS = {"a": ["href", "title"]}
@@ -28,12 +50,36 @@ def dashboard(request):
         courses = user.courses_taught.all()
     else:
         courses = Course.objects.all()
-    return render(request, "lms/dashboard.html", {"courses": courses})
+    now = timezone.now()
+    soon = now + timedelta(days=14)
+    upcoming = sorted(
+        list(Announcement.objects.filter(course__in=courses, due_at__range=(now, soon)).select_related("course"))
+        + list(Quiz.objects.filter(course__in=courses, due_at__range=(now, soon)).select_related("course")),
+        key=lambda item: item.due_at,
+    )
+    recent = request.user.notifications.all()[:5]
+    return render(
+        request, "lms/dashboard.html", {"courses": courses, "upcoming": upcoming, "recent": recent}
+    )
 
 
 @login_required
 def course_list(request):
     return render(request, "lms/course_list.html", {"courses": Course.objects.order_by("code")})
+
+
+@login_required
+@staff_required
+def course_create(request):
+    form = CourseForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        course = form.save(commit=False)
+        course.instructor = request.user
+        course.save()
+        record(request, "course_create", course.code)
+        messages.success(request, f"{course.code} created.")
+        return redirect("course_detail", course_id=course.id)
+    return render(request, "lms/form.html", {"form": form, "title": "Create a course"})
 
 
 @login_required
@@ -67,6 +113,11 @@ def announcement_new(request, course_id):
         announcement.body = bleach.clean(announcement.body, tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS, strip=True)
         announcement.save()
         record(request, "announcement_new", f"{course.code}: {announcement.title}")
+        notify(
+            enrolled_students(course),
+            f"{course.code}: new announcement \"{announcement.title}\"",
+            f"/courses/{course.id}/",
+        )
         return redirect("course_detail", course_id=course.id)
     return render(request, "lms/form.html", {"form": form, "title": f"New announcement for {course.code}"})
 
@@ -131,6 +182,7 @@ def grade_edit(request, course_id, student_id):
         grade.graded_by = request.user
         grade.save()
         record(request, "grade_edit", f"{course.code}: {student.university_id} = {grade.score}")
+        notify([student], f"{course.code}: your grade has been updated", "/grades/")
         return redirect("gradebook", course_id=course.id)
     return render(request, "lms/form.html", {"form": form, "title": f"Grade for {student} in {course.code}"})
 
@@ -152,15 +204,6 @@ def student_search(request):
 def audit_log(request):
     events = AuditEvent.objects.select_related("actor")[:200]
     return render(request, "lms/audit_log.html", {"events": events})
-
-
-from .forms import AttendanceSessionForm, QuestionForm, QuizForm
-from .models import (
-    AttendanceRecord,
-    AttendanceSession,
-    Quiz,
-    QuizAttempt,
-)
 
 
 @login_required
@@ -237,6 +280,7 @@ def quiz_create(request, course_id):
         quiz.course = course
         quiz.created_by = request.user
         quiz.save()
+        notify(enrolled_students(course), f"{course.code}: new quiz \"{quiz.title}\"", f"/courses/{course.id}/quizzes/")
         return redirect("question_add", quiz_id=quiz.id)
     return render(request, "lms/form.html", {"form": form, "title": f"New quiz for {course.code}"})
 
@@ -267,8 +311,11 @@ def quiz_take(request, quiz_id):
     if QuizAttempt.objects.filter(quiz=quiz, student=request.user).exists():
         messages.error(request, "You have already taken this quiz.")
         return redirect("quiz_list", course_id=quiz.course.id)
+    if not quiz.is_open or quiz.past_due():
+        messages.error(request, "This quiz is closed.")
+        return redirect("quiz_list", course_id=quiz.course.id)
     questions = list(quiz.questions.all())
-    if request.method == "POST" and quiz.is_open:
+    if request.method == "POST":
         score = sum(1 for q in questions if request.POST.get(f"q_{q.id}") == q.correct)
         QuizAttempt.objects.create(
             quiz=quiz, student=request.user, score=score, total=len(questions)
@@ -286,3 +333,16 @@ def quiz_results(request, quiz_id):
         raise PermissionDenied("You do not teach this course.")
     attempts = quiz.attempts.select_related("student").order_by("-score")
     return render(request, "lms/quiz_results.html", {"quiz": quiz, "attempts": attempts})
+
+
+@login_required
+def notifications(request):
+    items = request.user.notifications.all()[:100]
+    return render(request, "lms/notifications.html", {"items": items})
+
+
+@login_required
+def notifications_read(request):
+    if request.method == "POST":
+        request.user.notifications.filter(is_read=False).update(is_read=True)
+    return redirect("notifications")

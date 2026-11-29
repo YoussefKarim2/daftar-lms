@@ -25,7 +25,7 @@
     <h2 class="section-title">Announcements</h2>
     {% for item in course.announcements.all %}
     <article class="card">
-      <h3>{{ item.title }}</h3>
+      <h3>{{ item.title }}{% if item.due_at %} <span class="tag">Due {{ item.due_at|date:"j M, H:i" }}</span>{% endif %}</h3>
       <p class="muted">{{ item.author.get_full_name }} &middot; {{ item.created_at|date:"j M Y, H:i" }}</p>
       <div class="prose">{{ item.body|safe }}</div>
     </article>

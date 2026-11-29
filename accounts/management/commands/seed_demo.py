@@ -1,10 +1,20 @@
+from datetime import timedelta
+
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 
 from accounts.models import User
 from lms.models import (
-    Announcement, AttendanceRecord, AttendanceSession,
-    Course, Enrolment, Grade, Question, Quiz,
+    Announcement,
+    AttendanceRecord,
+    AttendanceSession,
+    Course,
+    Enrolment,
+    Grade,
+    Question,
+    Quiz,
 )
+from lms.notify import notify
 
 PASSWORD = "Daftar-Demo-2026!"
 
@@ -12,14 +22,35 @@ PEOPLE = [
     ("admin1", "Marge", "Bouvier", User.ADMIN, "A1001", "29001011234567"),
     ("skinner", "Seymour", "Skinner", User.INSTRUCTOR, "T2001", "27503021234568"),
     ("krabappel", "Edna", "Krabappel", User.INSTRUCTOR, "T2002", "27809151234569"),
+    ("frink", "John", "Frink", User.INSTRUCTOR, "T2003", "27702111234570"),
+    ("hoover", "Elizabeth", "Hoover", User.INSTRUCTOR, "T2004", "27904221234571"),
     ("bart", "Bart", "Simpson", User.STUDENT, "S3001", "30504011234561"),
     ("lisa", "Lisa", "Simpson", User.STUDENT, "S3002", "30705091234562"),
     ("milhouse", "Milhouse", "Van Houten", User.STUDENT, "S3003", "30506121234563"),
+    ("martin", "Martin", "Prince", User.STUDENT, "S3004", "30508231234564"),
+    ("nelson", "Nelson", "Muntz", User.STUDENT, "S3005", "30411301234565"),
 ]
+
+COURSES = [
+    ("KH6000", "Security", "skinner"),
+    ("KH5010", "Computer Networks", "krabappel"),
+    ("KH6001", "Artificial Intelligence", "frink"),
+    ("KH5020", "Database Systems", "frink"),
+    ("KH4005", "Web Development", "hoover"),
+    ("KH6002", "Software Project Management", "skinner"),
+]
+
+ENROLMENTS = {
+    "bart": ["KH6000", "KH4005", "KH5010"],
+    "lisa": ["KH6000", "KH5010", "KH6001", "KH5020"],
+    "milhouse": ["KH5010", "KH4005"],
+    "martin": ["KH6001", "KH5020", "KH6002"],
+    "nelson": ["KH4005", "KH6002"],
+}
 
 
 class Command(BaseCommand):
-    help = "Load demo users, courses and grades for the coursework presentation."
+    help = "Load demo users, courses, deadlines and grades for the coursework presentation."
 
     def handle(self, *args, **options):
         users = {}
@@ -40,23 +71,34 @@ class Command(BaseCommand):
                 user.save()
             users[username] = user
 
-        security, _ = Course.objects.get_or_create(
-            code="KH6000", defaults={"title": "Security", "instructor": users["skinner"]}
-        )
-        networks, _ = Course.objects.get_or_create(
-            code="KH5010", defaults={"title": "Computer Networks", "instructor": users["krabappel"]}
-        )
+        courses = {}
+        for code, title, teacher in COURSES:
+            courses[code], _ = Course.objects.get_or_create(
+                code=code, defaults={"title": title, "instructor": users[teacher]}
+            )
 
-        for student in ("bart", "lisa"):
-            Enrolment.objects.get_or_create(course=security, student=users[student])
-        for student in ("lisa", "milhouse"):
-            Enrolment.objects.get_or_create(course=networks, student=users[student])
+        for student, codes in ENROLMENTS.items():
+            for code in codes:
+                Enrolment.objects.get_or_create(course=courses[code], student=users[student])
 
-        Announcement.objects.get_or_create(
-            course=security,
-            title="Coursework deadline",
-            defaults={"author": users["skinner"], "body": "The report is due on 13 December."},
-        )
+        now = timezone.now()
+        security = courses["KH6000"]
+        announcements = [
+            (security, "skinner", "Coursework report due", "Submit the security evaluation report on Moodle.", 6),
+            (courses["KH5010"], "krabappel", "Lab 5 write-up", "Hand in your subnetting lab write-up.", 3),
+            (courses["KH4005"], "hoover", "Portfolio site deadline", "Your personal site must be live by this date.", 10),
+            (courses["KH6001"], "frink", "Model training checkpoint", "Upload your training notebook.", 12),
+        ]
+        for course, author, title, body, days in announcements:
+            announcement, made = Announcement.objects.get_or_create(
+                course=course,
+                title=title,
+                defaults={"author": users[author], "body": body, "due_at": now + timedelta(days=days)},
+            )
+            if made:
+                students = [e.student for e in course.enrolments.all()]
+                notify(students, f"{course.code}: new announcement \"{title}\"", f"/courses/{course.id}/")
+
         Grade.objects.get_or_create(
             course=security, student=users["bart"],
             defaults={"score": 52, "feedback": "Needs more evidence.", "graded_by": users["skinner"]},
@@ -68,7 +110,7 @@ class Command(BaseCommand):
 
         quiz, made = Quiz.objects.get_or_create(
             course=security, title="Week 1: security basics",
-            defaults={"created_by": users["skinner"]},
+            defaults={"created_by": users["skinner"], "due_at": now + timedelta(days=4)},
         )
         if made:
             Question.objects.create(
@@ -84,9 +126,10 @@ class Command(BaseCommand):
 
         session, made = AttendanceSession.objects.get_or_create(
             course=security, title="Lecture 1",
-            defaults={"held_on": "2026-10-06", "created_by": users["skinner"]},
+            defaults={"held_on": now.date() - timedelta(days=7), "created_by": users["skinner"]},
         )
         if made:
             AttendanceRecord.objects.create(session=session, student=users["bart"], status="present")
             AttendanceRecord.objects.create(session=session, student=users["lisa"], status="late")
+
         self.stdout.write(f"Demo data loaded. Password for every demo account: {PASSWORD}")

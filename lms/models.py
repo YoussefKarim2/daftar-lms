@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Course(models.Model):
@@ -27,10 +28,12 @@ class Enrolment(models.Model):
 
 
 class Announcement(models.Model):
+    kind = "Announcement"
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="announcements")
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     title = models.CharField(max_length=120)
     body = models.TextField(max_length=4000)
+    due_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -119,13 +122,18 @@ class AttendanceRecord(models.Model):
 
 
 class Quiz(models.Model):
+    kind = "Quiz"
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="quizzes")
     title = models.CharField(max_length=120)
     is_open = models.BooleanField(default=True)
+    due_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 
     def __str__(self):
         return f"{self.course.code}: {self.title}"
+
+    def past_due(self):
+        return self.due_at is not None and self.due_at < timezone.now()
 
 
 class Question(models.Model):
@@ -149,3 +157,16 @@ class QuizAttempt(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["quiz", "student"], name="one_attempt_per_quiz")
         ]
+
+
+class Notification(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
+    )
+    message = models.CharField(max_length=200)
+    link = models.CharField(max_length=200, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

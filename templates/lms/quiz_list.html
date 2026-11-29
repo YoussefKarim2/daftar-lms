@@ -6,15 +6,16 @@
 <div class="actions"><a class="button" href="{% url 'quiz_create' course.id %}">New quiz</a></div>
 {% endif %}
 <table>
-  <tr><th>Quiz</th><th>Status</th><th></th></tr>
+  <tr><th>Quiz</th><th>Closes</th><th>Status</th><th></th></tr>
   {% for quiz in quizzes %}
   <tr>
     <td>{{ quiz.title }}</td>
-    <td>{% if quiz.is_open %}Open{% else %}Closed{% endif %}</td>
+    <td>{{ quiz.due_at|date:"j M Y, H:i"|default:"No deadline" }}</td>
+    <td>{% if quiz.is_open and not quiz.past_due %}<span class="tag tag-ok">Open</span>{% else %}<span class="tag">Closed</span>{% endif %}</td>
     <td>
       {% if user.role == "student" %}
         {% if quiz.id in taken %}<span class="muted">Completed</span>
-        {% else %}<a href="{% url 'quiz_take' quiz.id %}">Take</a>{% endif %}
+        {% elif quiz.is_open and not quiz.past_due %}<a href="{% url 'quiz_take' quiz.id %}">Take</a>{% endif %}
       {% else %}
         <a href="{% url 'quiz_results' quiz.id %}">Results</a> ·
         <a href="{% url 'question_add' quiz.id %}">Add question</a>
@@ -22,7 +23,7 @@
     </td>
   </tr>
   {% empty %}
-  <tr><td colspan="3" class="muted">No quizzes yet.</td></tr>
+  <tr><td colspan="4" class="muted">No quizzes yet.</td></tr>
   {% endfor %}
 </table>
 {% endblock %}

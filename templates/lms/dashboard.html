@@ -5,19 +5,56 @@
     <p class="eyebrow">{{ user.get_role_display }} dashboard</p>
     <h1>Welcome back, {{ user.first_name|default:user.username }}</h1>
   </div>
-  <a class="btn btn-secondary" href="{% url 'course_list' %}">Browse catalogue</a>
+  <div class="toolbar">
+    {% if user.role != "student" %}<a class="btn btn-primary" href="{% url 'course_create' %}">New course</a>{% endif %}
+    <a class="btn btn-secondary" href="{% url 'course_list' %}">Browse catalogue</a>
+  </div>
 </div>
 
-<h2 class="section-title">{% if user.role == "student" %}My courses{% elif user.role == "instructor" %}Courses I teach{% else %}All courses{% endif %}</h2>
-<div class="grid">
-  {% for course in courses %}
-  <a class="course-card" href="{% url 'course_detail' course.id %}">
-    <span class="course-code">{{ course.code }}</span>
-    <span class="course-title">{{ course.title }}</span>
-    <span class="course-meta">{{ course.instructor.get_full_name }}</span>
-  </a>
-  {% empty %}
-  <div class="empty">No courses yet. <a href="{% url 'course_list' %}">Browse the catalogue</a> to enrol.</div>
-  {% endfor %}
+<div class="two-col">
+  <section>
+    <h2 class="section-title">{% if user.role == "student" %}My courses{% elif user.role == "instructor" %}Courses I teach{% else %}All courses{% endif %}</h2>
+    <div class="grid">
+      {% for course in courses %}
+      <a class="course-card" href="{% url 'course_detail' course.id %}">
+        <span class="course-code">{{ course.code }}</span>
+        <span class="course-title">{{ course.title }}</span>
+        <span class="course-meta">{{ course.instructor.get_full_name }}</span>
+      </a>
+      {% empty %}
+      <div class="empty">No courses yet. <a href="{% url 'course_list' %}">Browse the catalogue</a> to enrol.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <aside>
+    <h2 class="section-title">Due soon</h2>
+    <div class="card list-card">
+      {% for item in upcoming %}
+      <a class="deadline" href="{% if item.kind == 'Quiz' %}{% url 'quiz_list' item.course.id %}{% else %}{% url 'course_detail' item.course.id %}{% endif %}">
+        <span class="deadline-date"><b>{{ item.due_at|date:"j" }}</b>{{ item.due_at|date:"M" }}</span>
+        <span class="deadline-body">
+          <span class="deadline-title">{{ item.title }}</span>
+          <span class="muted">{{ item.course.code }} &middot; {{ item.kind }} &middot; {{ item.due_at|date:"D H:i" }}</span>
+        </span>
+      </a>
+      {% empty %}
+      <p class="muted pad">Nothing due in the next 14 days.</p>
+      {% endfor %}
+    </div>
+
+    <h2 class="section-title">Latest notifications</h2>
+    <div class="card list-card">
+      {% for note in recent %}
+      <a class="note {% if not note.is_read %}unread{% endif %}" href="{{ note.link|default:'#' }}">
+        <span>{{ note.message }}</span>
+        <span class="muted">{{ note.created_at|timesince }} ago</span>
+      </a>
+      {% empty %}
+      <p class="muted pad">No notifications yet.</p>
+      {% endfor %}
+      <a class="list-footer" href="{% url 'notifications' %}">View all</a>
+    </div>
+  </aside>
 </div>
 {% endblock %}

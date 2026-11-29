@@ -29,6 +29,9 @@
       {% endif %}
     </nav>
     <div class="usermenu">
+      <a class="bell" href="{% url 'notifications' %}" aria-label="Notifications">
+        Notifications{% if unread_count %}<span class="badge">{{ unread_count }}</span>{% endif %}
+      </a>
       <a class="pill {% if user.mfa_enabled %}pill-ok{% else %}pill-warn{% endif %}" href="{% url 'mfa_setup' %}">
         {% if user.mfa_enabled %}2-step on{% else %}Set up 2-step{% endif %}
       </a>

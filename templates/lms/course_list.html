@@ -1,15 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Courses | Daftar LMS{% endblock %}
 {% block content %}
-<h1>Course catalogue</h1>
-<table>
-  <tr><th>Code</th><th>Title</th><th>Instructor</th></tr>
+<div class="pagehead">
+  <div>
+    <p class="eyebrow">Catalogue</p>
+    <h1>All courses</h1>
+  </div>
+  {% if user.role != "student" %}<a class="btn btn-primary" href="{% url 'course_create' %}">New course</a>{% endif %}
+</div>
+<div class="grid">
   {% for course in courses %}
-  <tr>
-    <td><a href="{% url 'course_detail' course.id %}">{{ course.code }}</a></td>
-    <td>{{ course.title }}</td>
-    <td>{{ course.instructor.get_full_name }}</td>
-  </tr>
+  <a class="course-card" href="{% url 'course_detail' course.id %}">
+    <span class="course-code">{{ course.code }}</span>
+    <span class="course-title">{{ course.title }}</span>
+    <span class="course-meta">{{ course.instructor.get_full_name }} &middot; {{ course.enrolments.count }} enrolled</span>
+  </a>
+  {% empty %}
+  <div class="empty">No courses in the catalogue yet.</div>
   {% endfor %}
-</table>
+</div>
 {% endblock %}

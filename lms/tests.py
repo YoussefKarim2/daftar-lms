@@ -126,3 +126,86 @@ class FeatureSecurityTests(TestCase):
         response = self.client.get("/", follow=False)
         self.assertEqual(response.status_code, 302)
         self.assertIn("/accounts/mfa/challenge/", response.url)
+
+
+from datetime import timedelta
+
+from django.utils import timezone
+
+from lms.models import Announcement, Notification
+
+
+class PortalCourseNotificationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.teacher = User.objects.create_user(
+            "skinner", password=PASSWORD, role=User.INSTRUCTOR, university_id="T1"
+        )
+        cls.bart = User.objects.create_user(
+            "bart", password=PASSWORD, role=User.STUDENT, university_id="S1"
+        )
+        cls.lisa = User.objects.create_user(
+            "lisa", password=PASSWORD, role=User.STUDENT, university_id="S2"
+        )
+        cls.course = Course.objects.create(code="KH6000", title="Security", instructor=cls.teacher)
+        Enrolment.objects.create(course=cls.course, student=cls.bart)
+
+    def login(self, username, portal):
+        return self.client.post(
+            "/accounts/login/", {"username": username, "password": PASSWORD, "portal": portal}
+        )
+
+    def test_student_rejected_at_teacher_portal(self):
+        response = self.login("bart", "teacher")
+        self.assertContains(response, "correct username and password for this portal")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_teacher_rejected_at_student_portal(self):
+        self.login("skinner", "student")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_matching_portal_logs_in(self):
+        response = self.login("skinner", "teacher")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_student_cannot_create_course(self):
+        self.client.login(username="bart", password=PASSWORD)
+        self.client.post("/courses/new/", {"code": "HACK1", "title": "Mine"})
+        self.assertFalse(Course.objects.filter(code="HACK1").exists())
+
+    def test_teacher_creates_course_they_own(self):
+        self.client.login(username="skinner", password=PASSWORD)
+        self.client.post("/courses/new/", {"code": "kh7000", "title": "Forensics"})
+        self.assertEqual(Course.objects.get(code="KH7000").instructor, self.teacher)
+
+    def test_announcement_notifies_enrolled_students_only(self):
+        self.client.login(username="skinner", password=PASSWORD)
+        self.client.post(f"/courses/{self.course.id}/announcements/new/", {"title": "Exam", "body": "Room 4"})
+        self.assertEqual(Notification.objects.filter(user=self.bart).count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.lisa).count(), 0)
+
+    def test_notifications_are_private(self):
+        Notification.objects.create(user=self.bart, message="Bart secret")
+        self.client.login(username="lisa", password=PASSWORD)
+        self.assertNotContains(self.client.get("/notifications/"), "Bart secret")
+        self.client.post("/notifications/read/")
+        self.assertFalse(Notification.objects.get(message="Bart secret").is_read)
+
+    def test_past_due_quiz_cannot_be_taken(self):
+        quiz = Quiz.objects.create(
+            course=self.course, title="Late", created_by=self.teacher,
+            due_at=timezone.now() - timedelta(hours=1),
+        )
+        Question.objects.create(quiz=quiz, text="1+1?", option_a="2", option_b="3", correct="a")
+        self.client.login(username="bart", password=PASSWORD)
+        self.client.post(f"/quizzes/{quiz.id}/take/", {f"q_{quiz.questions.first().id}": "a"})
+        self.assertFalse(QuizAttempt.objects.filter(quiz=quiz).exists())
+
+    def test_dashboard_lists_upcoming_deadline(self):
+        Announcement.objects.create(
+            course=self.course, author=self.teacher, title="Report due",
+            body="x", due_at=timezone.now() + timedelta(days=3),
+        )
+        self.client.login(username="bart", password=PASSWORD)
+        self.assertContains(self.client.get("/"), "Report due")

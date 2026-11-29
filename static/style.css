@@ -180,6 +180,55 @@ body.public .page { display: flex; align-items: center; }
 .auth-card h2 { margin: 0 0 0.25rem; }
 .narrow { max-width: 520px; margin: 0 auto; width: 100%; }
 
+
+/* Notifications bell */
+.bell { color: #cfdbe8; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 0.35rem; }
+.bell:hover { color: #fff; text-decoration: none; }
+.badge {
+  background: #ef4444; color: #fff; font-size: 0.7rem; font-weight: 700;
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  display: inline-grid; place-items: center;
+}
+
+/* Tags */
+.tag {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0.15rem 0.5rem;
+  border-radius: 999px; background: var(--warn-soft); color: var(--warn); vertical-align: middle;
+}
+.tag-ok { background: var(--ok-soft); color: var(--ok); }
+
+/* Lists in side panels */
+.pad { padding: 0.6rem 0.8rem; margin: 0; }
+.small { font-size: 0.8rem; }
+.deadline { display: flex; gap: 0.85rem; align-items: center; padding: 0.6rem 0.7rem; border-radius: 8px; color: var(--ink); }
+.deadline:hover { background: var(--blue-soft); text-decoration: none; }
+.deadline-date {
+  width: 46px; flex: none; text-align: center; border-radius: 8px; background: var(--blue-soft);
+  color: var(--blue); font-size: 0.72rem; text-transform: uppercase; padding: 0.3rem 0; line-height: 1.1;
+}
+.deadline-date b { display: block; font-size: 1.15rem; }
+.deadline-body { display: flex; flex-direction: column; min-width: 0; }
+.deadline-title { font-weight: 600; font-size: 0.92rem; }
+
+.note {
+  display: flex; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.8rem;
+  border-radius: 8px; color: var(--ink); font-size: 0.9rem; border-left: 3px solid transparent;
+}
+.note:hover { background: var(--blue-soft); text-decoration: none; }
+.note.unread { border-left-color: var(--blue); background: #f7faff; font-weight: 600; }
+.note .muted { white-space: nowrap; font-weight: 400; font-size: 0.8rem; }
+.list-footer { display: block; text-align: center; padding: 0.55rem; font-size: 0.85rem; border-top: 1px solid var(--line); margin-top: 0.3rem; }
+
+/* Login portal switch */
+.portal { display: grid; grid-template-columns: 1fr 1fr; background: #eef2f7; border-radius: 8px; padding: 4px; margin-bottom: 1.1rem; }
+.portal input { position: absolute; opacity: 0; pointer-events: none; }
+.portal label {
+  margin: 0; text-align: center; padding: 0.55rem; border-radius: 6px; cursor: pointer;
+  color: var(--muted); font-weight: 600;
+}
+.portal input:checked + label { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(15, 42, 68, 0.15); }
+.portal input:focus-visible + label { outline: 2px solid var(--blue); }
+
 @media (max-width: 860px) {
   .topbar-inner { height: auto; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem 1rem; }
   .mainnav { order: 3; width: 100%; overflow-x: auto; }

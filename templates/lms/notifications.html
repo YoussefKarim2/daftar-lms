@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Notifications | Daftar LMS{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <p class="eyebrow">Inbox</p>
+    <h1>Notifications</h1>
+  </div>
+  {% if unread_count %}
+  <form method="post" action="{% url 'notifications_read' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-secondary">Mark all as read</button>
+  </form>
+  {% endif %}
+</div>
+<div class="card list-card">
+  {% for note in items %}
+  <a class="note {% if not note.is_read %}unread{% endif %}" href="{{ note.link|default:'#' }}">
+    <span>{{ note.message }}</span>
+    <span class="muted">{{ note.created_at|date:"j M Y, H:i" }}</span>
+  </a>
+  {% empty %}
+  <p class="muted pad">You have no notifications.</p>
+  {% endfor %}
+</div>
+{% endblock %}

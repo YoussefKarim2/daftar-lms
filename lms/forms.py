@@ -1,15 +1,32 @@
 from django import forms
 
-from .models import Announcement, Grade, Material
+from .models import Announcement, AttendanceSession, Course, Grade, Material, Question, Quiz
 
 ALLOWED_UPLOAD_TYPES = {"application/pdf", "image/png", "image/jpeg", "text/plain"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
+DUE_WIDGET = forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")
+
+
+class CourseForm(forms.ModelForm):
+    class Meta:
+        model = Course
+        fields = ["code", "title"]
+
+    def clean_code(self):
+        code = self.cleaned_data["code"].strip().upper()
+        if not code.isalnum():
+            raise forms.ValidationError("Use letters and digits only, for example KH6000.")
+        return code
+
+
 class AnnouncementForm(forms.ModelForm):
     class Meta:
         model = Announcement
-        fields = ["title", "body"]
+        fields = ["title", "body", "due_at"]
+        widgets = {"due_at": DUE_WIDGET}
+        labels = {"due_at": "Due date (optional)"}
 
 
 class MaterialForm(forms.ModelForm):
@@ -38,9 +55,6 @@ class GradeForm(forms.ModelForm):
         return score
 
 
-from .models import AttendanceSession, Question, Quiz
-
-
 class AttendanceSessionForm(forms.ModelForm):
     class Meta:
         model = AttendanceSession
@@ -51,7 +65,9 @@ class AttendanceSessionForm(forms.ModelForm):
 class QuizForm(forms.ModelForm):
     class Meta:
         model = Quiz
-        fields = ["title", "is_open"]
+        fields = ["title", "is_open", "due_at"]
+        widgets = {"due_at": DUE_WIDGET}
+        labels = {"due_at": "Closes at (optional)"}
 
 
 class QuestionForm(forms.ModelForm):

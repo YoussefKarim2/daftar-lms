@@ -4,18 +4,27 @@
 <div class="auth">
   <div class="auth-side">
     <h1>Daftar</h1>
-    <p>The learning management system for Simpsons University. Courses, quizzes, attendance and grades in one place.</p>
+    <p>The learning management system for Simpsons University. Courses, quizzes, attendance, deadlines and grades in one place.</p>
   </div>
   <div class="card auth-card">
     <h2>Sign in</h2>
-    <p class="muted">Use your university username and password.</p>
+    <p class="muted">Choose your portal, then use your university username and password.</p>
     {% if locked %}<p class="flash error">{{ locked }}</p>{% endif %}
+    {% if form.non_field_errors %}<p class="flash error">{{ form.non_field_errors.0 }}</p>{% endif %}
     <form method="post" class="form">
       {% csrf_token %}
-      {{ form.as_p }}
+      <div class="portal">
+        <input type="radio" id="portal-student" name="portal" value="student" {% if request.POST.portal != "teacher" %}checked{% endif %}>
+        <label for="portal-student">Student</label>
+        <input type="radio" id="portal-teacher" name="portal" value="teacher" {% if request.POST.portal == "teacher" %}checked{% endif %}>
+        <label for="portal-teacher">Teacher</label>
+      </div>
+      <p><label for="id_username">Username</label>{{ form.username }}</p>
+      <p><label for="id_password">Password</label>{{ form.password }}</p>
       <button type="submit" class="btn btn-primary btn-block">Sign in</button>
     </form>
     <p class="muted center">New student? <a href="{% url 'register' %}">Create an account</a></p>
+    <p class="muted center small">Teacher accounts are created by the university administrator.</p>
   </div>
 </div>
 {% endblock %}
