@@ -14,7 +14,7 @@
     <a href="{% url 'course_list' %}">Courses</a>
     {% if user.role == "student" %}<a href="{% url 'my_grades' %}">My grades</a>{% endif %}
     {% if user.role != "student" %}<a href="{% url 'student_search' %}">Find student</a>{% endif %}
-    {% if user.role == "admin" %}<a href="{% url 'user_list' %}">Users</a>{% endif %}
+    {% if user.role == "admin" %}<a href="{% url 'user_list' %}">Users</a> <a href="{% url 'audit_log' %}">Audit log</a>{% endif %}
   </nav>
   <form class="logout" method="post" action="{% url 'logout' %}">
     {% csrf_token %}
