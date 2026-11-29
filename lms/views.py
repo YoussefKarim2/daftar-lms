@@ -40,8 +40,6 @@ def course_list(request):
 def course_detail(request, course_id):
     course = get_object_or_404(Course, pk=course_id)
     enrolled = course.enrolments.filter(student=request.user).exists()
-    if request.user.role == User.STUDENT and not enrolled:
-        pass
     return render(request, "lms/course_detail.html", {"course": course, "enrolled": enrolled})
 
 
