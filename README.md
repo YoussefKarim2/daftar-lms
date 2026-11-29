@@ -25,11 +25,13 @@ Demo accounts (password `Daftar-Demo-2026!`): `admin1`, `skinner`, `bart`.
 - Announcement HTML sanitised with bleach; CSP blocks inline scripts.
 - Secure session/CSRF cookies, HSTS and SSL redirect when DEBUG is off.
 - Upload type and size limits.
+- Two-step login (TOTP one-time passwords) for staff, plus per-IP rate limiting.
 - Append-only audit log of security-relevant actions.
 
 ## Tests
 
     python manage.py test lms
 
-Seven tests cover IDOR, privilege escalation, SQL injection, stored XSS,
-login lockout and password strength.
+Twelve tests cover IDOR, privilege escalation, SQL injection, stored XSS,
+login lockout, password strength, quiz and attendance access control,
+and the two-step login gate.
