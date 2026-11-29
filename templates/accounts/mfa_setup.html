@@ -1,16 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Set up two-step login{% endblock %}
+{% block title %}Two-step login | Daftar LMS{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>Set up two-step login</h1>
-  <p>Add this secret to an authenticator app (Google Authenticator, Authy), then enter the 6-digit code to confirm.</p>
-  <p>Secret key: <code>{{ secret }}</code></p>
-  <p class="muted">Setup URL: {{ uri }}</p>
-  <form method="post">
-    {% csrf_token %}
-    <label for="code">6-digit code</label>
-    <input type="text" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
-    <button type="submit">Turn on</button>
-  </form>
+<div class="narrow">
+  <div class="card">
+    {% if user.mfa_enabled %}
+    <p class="eyebrow">Security</p>
+    <h1>Two-step login is on</h1>
+    <p class="muted">Each sign-in asks for your password and a code from your authenticator app. To move it to a new phone, scan this code there and confirm with a fresh code.</p>
+    {% else %}
+    <p class="eyebrow">Required</p>
+    <h1>Set up two-step login</h1>
+    <p class="muted">Every Daftar account must use two-step login. You can't open any other page until this is done.</p>
+    {% endif %}
+    <ol class="steps">
+      <li>Open an authenticator app (Google Authenticator, Microsoft Authenticator or Authy).</li>
+      <li>Scan the code below, or type the key in by hand.</li>
+      <li>Enter the 6-digit code the app shows.</li>
+    </ol>
+    <div class="qr">{{ qr }}</div>
+    <p class="center">Key: <code>{{ secret }}</code></p>
+    <form method="post" class="form">
+      {% csrf_token %}
+      <p><label for="code">6-digit code</label>
+      <input type="text" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></p>
+      <button type="submit" class="btn btn-primary btn-block">Confirm</button>
+    </form>
+  </div>
 </div>
 {% endblock %}

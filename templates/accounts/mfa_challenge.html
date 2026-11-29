@@ -1,14 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Two-step login{% endblock %}
+{% block title %}Enter your code | Daftar LMS{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>Enter your code</h1>
-  <p>Open your authenticator app and enter the current 6-digit code for Daftar LMS.</p>
-  <form method="post">
-    {% csrf_token %}
-    <label for="code">6-digit code</label>
-    <input type="text" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus>
-    <button type="submit">Verify</button>
-  </form>
+<div class="narrow">
+  <div class="card">
+    <p class="eyebrow">Two-step login</p>
+    <h1>Enter your 6-digit code</h1>
+    <p class="muted">Open your authenticator app and type the current code for Daftar LMS.</p>
+    <form method="post" class="form">
+      {% csrf_token %}
+      <p><label for="code">6-digit code</label>
+      <input type="text" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></p>
+      <button type="submit" class="btn btn-primary btn-block">Verify</button>
+    </form>
+    <form method="post" action="{% url 'logout' %}" class="center">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-link">Cancel and sign out</button>
+    </form>
+  </div>
 </div>
 {% endblock %}

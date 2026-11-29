@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Verify your account | Daftar LMS{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card">
+    <p class="eyebrow">Step 2 of 2</p>
+    <h1>Link your authenticator app</h1>
+    <p class="muted">Your account stays locked until this step is done. Every future sign-in will ask for your password and a 6-digit code from this app, so someone who knows your username and details still cannot get in.</p>
+    <ol class="steps">
+      <li>Open an authenticator app (Google Authenticator, Microsoft Authenticator or Authy).</li>
+      <li>Scan the code below, or type the key in by hand.</li>
+      <li>Enter the 6-digit code the app shows.</li>
+    </ol>
+    <div class="qr">{{ qr }}</div>
+    <p class="center">Key: <code>{{ secret }}</code></p>
+    <form method="post" class="form">
+      {% csrf_token %}
+      <p><label for="code">6-digit code</label>
+      <input type="text" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></p>
+      <button type="submit" class="btn btn-primary btn-block">Verify and activate account</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -3,8 +3,9 @@
 {% block content %}
 <div class="narrow">
   <div class="card">
+    <p class="eyebrow">Step 1 of 2</p>
     <h1>Student registration</h1>
-    <p class="muted">Passwords need at least 12 characters with an uppercase letter, a lowercase letter, a digit and a symbol.</p>
+    <p class="muted">Passwords need at least 12 characters with an uppercase letter, a lowercase letter, a digit and a symbol. Next you will link an authenticator app; the account stays locked until you do.</p>
     <form method="post" class="form">
       {% csrf_token %}
       {{ form.as_p }}

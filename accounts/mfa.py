@@ -1,4 +1,6 @@
 import pyotp
+import qrcode
+import qrcode.image.svg
 
 
 def new_secret():
@@ -9,6 +11,11 @@ def provisioning_uri(user):
     return pyotp.totp.TOTP(user.mfa_secret).provisioning_uri(
         name=user.username, issuer_name="Daftar LMS"
     )
+
+
+def qr_svg(user):
+    image = qrcode.make(provisioning_uri(user), image_factory=qrcode.image.svg.SvgPathImage)
+    return image.to_string(encoding="unicode")
 
 
 def verify(user, code):

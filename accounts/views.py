@@ -2,6 +2,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
+from django.utils.safestring import mark_safe
+
+from lms.audit import record
+
+from . import mfa
 from .forms import RegisterForm, RoleForm
 from .models import User
 
@@ -9,10 +14,36 @@ from .models import User
 def register(request):
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Account created. You can log in now.")
-        return redirect("login")
+        user = form.save(commit=False)
+        user.is_active = False
+        user.mfa_secret = mfa.new_secret()
+        user.save()
+        request.session["signup_user_id"] = user.id
+        return redirect("register_verify")
     return render(request, "accounts/register.html", {"form": form})
+
+
+def register_verify(request):
+    user_id = request.session.get("signup_user_id")
+    if not user_id:
+        return redirect("register")
+    user = get_object_or_404(User, pk=user_id, is_active=False)
+    if request.method == "POST":
+        if mfa.verify(user, request.POST.get("code", "")):
+            user.is_active = True
+            user.mfa_enabled = True
+            user.save(update_fields=["is_active", "mfa_enabled"])
+            del request.session["signup_user_id"]
+            record(request, "signup_verified", user.username)
+            messages.success(request, "Account verified. Sign in with your password and your 6-digit code.")
+            return redirect("login")
+        record(request, "signup_otp_fail", user.username)
+        messages.error(request, "That code did not match. Check the time on your phone and try again.")
+    return render(
+        request,
+        "accounts/register_verify.html",
+        {"secret": user.mfa_secret, "qr": mark_safe(mfa.qr_svg(user))},
+    )
 
 
 @login_required

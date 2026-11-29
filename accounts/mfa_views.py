@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.utils.safestring import mark_safe
 
 from lms.audit import record
 
@@ -22,7 +23,9 @@ def mfa_setup(request):
             messages.success(request, "Two-step login is now on.")
             return redirect("dashboard")
         messages.error(request, "That code did not match. Try again.")
-    return render(request, "accounts/mfa_setup.html", {"uri": mfa.provisioning_uri(user), "secret": user.mfa_secret})
+    return render(
+        request, "accounts/mfa_setup.html", {"qr": mark_safe(mfa.qr_svg(user)), "secret": user.mfa_secret}
+    )
 
 
 @login_required

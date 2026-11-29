@@ -1,9 +1,39 @@
-from django.test import TestCase
+from datetime import timedelta
+
+import pyotp
+from django.http import HttpResponse
+from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.utils import timezone
 
 from accounts.models import User
-from lms.models import Course, Enrolment, Grade
+from accounts.security_mw import RateLimitMiddleware
+from lms.models import (
+    Announcement,
+    AttendanceSession,
+    Course,
+    Enrolment,
+    Grade,
+    Notification,
+    Question,
+    Quiz,
+    QuizAttempt,
+)
 
 PASSWORD = "Daftar-Test-2026!"
+SECRET = "JBSWY3DPEHPK3PXP"
+
+
+def sign_in(client, username):
+    """Log in and mark the two-step check as passed, as a real login would."""
+    user = User.objects.get(username=username)
+    if not user.mfa_enabled:
+        user.mfa_enabled = True
+        user.mfa_secret = SECRET
+        user.save(update_fields=["mfa_enabled", "mfa_secret"])
+    client.force_login(user)
+    session = client.session
+    session["mfa_passed"] = True
+    session.save()
 
 
 class SecurityControlTests(TestCase):
@@ -27,26 +57,26 @@ class SecurityControlTests(TestCase):
         )
 
     def test_idor_grade_blocked(self):
-        self.client.login(username="bart", password=PASSWORD)
+        sign_in(self.client, "bart")
         self.assertEqual(self.client.get(f"/grades/{self.lisa_grade.id}/").status_code, 403)
 
     def test_student_cannot_open_gradebook(self):
-        self.client.login(username="bart", password=PASSWORD)
+        sign_in(self.client, "bart")
         self.assertEqual(self.client.get(f"/courses/{self.course.id}/gradebook/").status_code, 403)
 
     def test_student_cannot_search(self):
-        self.client.login(username="bart", password=PASSWORD)
+        sign_in(self.client, "bart")
         self.assertEqual(self.client.get("/students/search/", {"q": "Simpson"}).status_code, 403)
 
     def test_sql_injection_returns_no_rows(self):
-        self.client.login(username="skinner", password=PASSWORD)
+        sign_in(self.client, "skinner")
         injection = self.client.get("/students/search/", {"q": "' OR '1'='1"})
         self.assertNotContains(injection, "@simpsons-university.example")
         real = self.client.get("/students/search/", {"q": "Simpson"})
         self.assertContains(real, "@simpsons-university.example")
 
     def test_stored_xss_is_sanitised(self):
-        self.client.login(username="skinner", password=PASSWORD)
+        sign_in(self.client, "skinner")
         self.client.post(
             f"/courses/{self.course.id}/announcements/new/",
             {"title": "x", "body": "<script>alert(1)</script><strong>ok</strong>"},
@@ -74,8 +104,6 @@ class SecurityControlTests(TestCase):
         self.assertContains(response, "Password")
 
 
-from lms.models import AttendanceSession, Quiz, Question, QuizAttempt
-
 
 class FeatureSecurityTests(TestCase):
     @classmethod
@@ -97,15 +125,15 @@ class FeatureSecurityTests(TestCase):
         )
 
     def test_student_cannot_see_quiz_results(self):
-        self.client.login(username="bart", password=PASSWORD)
+        sign_in(self.client, "bart")
         self.assertEqual(self.client.get(f"/quizzes/{self.quiz.id}/results/").status_code, 403)
 
     def test_other_instructor_cannot_add_questions(self):
-        self.client.login(username="chalmers", password=PASSWORD)
+        sign_in(self.client, "chalmers")
         self.assertEqual(self.client.get(f"/quizzes/{self.quiz.id}/questions/add/").status_code, 403)
 
     def test_student_cannot_retake_quiz(self):
-        self.client.login(username="bart", password=PASSWORD)
+        sign_in(self.client, "bart")
         self.client.post(f"/quizzes/{self.quiz.id}/take/", {"q_%d" % self.quiz.questions.first().id: "a"})
         self.assertEqual(QuizAttempt.objects.filter(quiz=self.quiz, student=self.bart).count(), 1)
         self.client.post(f"/quizzes/{self.quiz.id}/take/", {"q_%d" % self.quiz.questions.first().id: "a"})
@@ -115,24 +143,18 @@ class FeatureSecurityTests(TestCase):
         session = AttendanceSession.objects.create(
             course=self.course, title="L1", held_on="2026-10-06", created_by=self.instructor
         )
-        self.client.login(username="bart", password=PASSWORD)
+        sign_in(self.client, "bart")
         self.assertEqual(self.client.get(f"/attendance/{session.id}/mark/").status_code, 403)
 
     def test_mfa_gate_holds_staff_until_verified(self):
         self.instructor.mfa_enabled = True
-        self.instructor.mfa_secret = "JBSWY3DPEHPK3PXP"
+        self.instructor.mfa_secret = SECRET
         self.instructor.save()
         self.client.login(username="skinner", password=PASSWORD)
         response = self.client.get("/", follow=False)
         self.assertEqual(response.status_code, 302)
         self.assertIn("/accounts/mfa/challenge/", response.url)
 
-
-from datetime import timedelta
-
-from django.utils import timezone
-
-from lms.models import Announcement, Notification
 
 
 class PortalCourseNotificationTests(TestCase):
@@ -170,24 +192,24 @@ class PortalCourseNotificationTests(TestCase):
         self.assertIn("_auth_user_id", self.client.session)
 
     def test_student_cannot_create_course(self):
-        self.client.login(username="bart", password=PASSWORD)
+        sign_in(self.client, "bart")
         self.client.post("/courses/new/", {"code": "HACK1", "title": "Mine"})
         self.assertFalse(Course.objects.filter(code="HACK1").exists())
 
     def test_teacher_creates_course_they_own(self):
-        self.client.login(username="skinner", password=PASSWORD)
+        sign_in(self.client, "skinner")
         self.client.post("/courses/new/", {"code": "kh7000", "title": "Forensics"})
         self.assertEqual(Course.objects.get(code="KH7000").instructor, self.teacher)
 
     def test_announcement_notifies_enrolled_students_only(self):
-        self.client.login(username="skinner", password=PASSWORD)
+        sign_in(self.client, "skinner")
         self.client.post(f"/courses/{self.course.id}/announcements/new/", {"title": "Exam", "body": "Room 4"})
         self.assertEqual(Notification.objects.filter(user=self.bart).count(), 1)
         self.assertEqual(Notification.objects.filter(user=self.lisa).count(), 0)
 
     def test_notifications_are_private(self):
         Notification.objects.create(user=self.bart, message="Bart secret")
-        self.client.login(username="lisa", password=PASSWORD)
+        sign_in(self.client, "lisa")
         self.assertNotContains(self.client.get("/notifications/"), "Bart secret")
         self.client.post("/notifications/read/")
         self.assertFalse(Notification.objects.get(message="Bart secret").is_read)
@@ -198,7 +220,7 @@ class PortalCourseNotificationTests(TestCase):
             due_at=timezone.now() - timedelta(hours=1),
         )
         Question.objects.create(quiz=quiz, text="1+1?", option_a="2", option_b="3", correct="a")
-        self.client.login(username="bart", password=PASSWORD)
+        sign_in(self.client, "bart")
         self.client.post(f"/quizzes/{quiz.id}/take/", {f"q_{quiz.questions.first().id}": "a"})
         self.assertFalse(QuizAttempt.objects.filter(quiz=quiz).exists())
 
@@ -207,5 +229,59 @@ class PortalCourseNotificationTests(TestCase):
             course=self.course, author=self.teacher, title="Report due",
             body="x", due_at=timezone.now() + timedelta(days=3),
         )
-        self.client.login(username="bart", password=PASSWORD)
+        sign_in(self.client, "bart")
         self.assertContains(self.client.get("/"), "Report due")
+
+
+class SignupOtpTests(TestCase):
+    form = {
+        "username": "newstudent", "first_name": "New", "last_name": "Student",
+        "email": "new@simpsons-university.example", "university_id": "S9001",
+        "password1": "Strong-Pass-2026!", "password2": "Strong-Pass-2026!",
+    }
+
+    def test_new_account_is_locked_until_otp_verified(self):
+        self.client.post("/accounts/register/", self.form)
+        user = User.objects.get(username="newstudent")
+        self.assertFalse(user.is_active)
+        self.assertFalse(self.client.login(username="newstudent", password="Strong-Pass-2026!"))
+
+    def test_wrong_code_keeps_account_locked(self):
+        self.client.post("/accounts/register/", self.form)
+        self.client.post("/accounts/register/verify/", {"code": "000000"})
+        self.assertFalse(User.objects.get(username="newstudent").is_active)
+
+    def test_correct_code_activates_account_with_mfa(self):
+        self.client.post("/accounts/register/", self.form)
+        user = User.objects.get(username="newstudent")
+        code = pyotp.TOTP(user.mfa_secret).now()
+        self.client.post("/accounts/register/verify/", {"code": code})
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.mfa_enabled)
+
+    def test_password_alone_cannot_open_pages(self):
+        User.objects.create_user("teacher2", password=PASSWORD, role=User.INSTRUCTOR, university_id="T9")
+        self.client.login(username="teacher2", password=PASSWORD)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/mfa/setup/", response.url)
+
+    def test_verify_page_needs_a_pending_signup(self):
+        response = self.client.get("/accounts/register/verify/")
+        self.assertRedirects(response, "/accounts/register/")
+
+
+class RateLimitTests(SimpleTestCase):
+    def test_31st_login_request_in_a_minute_gets_429(self):
+        limiter = RateLimitMiddleware(lambda request: HttpResponse("ok"))
+        factory = RequestFactory()
+        codes = [limiter(factory.post("/accounts/login/")).status_code for _ in range(31)]
+        self.assertEqual(codes[:30], [200] * 30)
+        self.assertEqual(codes[30], 429)
+
+    def test_other_pages_are_not_limited(self):
+        limiter = RateLimitMiddleware(lambda request: HttpResponse("ok"))
+        factory = RequestFactory()
+        codes = {limiter(factory.get("/courses/")).status_code for _ in range(40)}
+        self.assertEqual(codes, {200})
