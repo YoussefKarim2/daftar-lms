@@ -158,7 +158,6 @@ from .forms import AttendanceSessionForm, QuestionForm, QuizForm
 from .models import (
     AttendanceRecord,
     AttendanceSession,
-    Question,
     Quiz,
     QuizAttempt,
 )
