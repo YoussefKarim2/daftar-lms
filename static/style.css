@@ -245,3 +245,24 @@ body.public .page { display: flex; align-items: center; }
   .auth-side { text-align: center; }
   .pagehead { flex-direction: column; align-items: flex-start; }
 }
+
+/* Teacher dashboard */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.2rem; display: flex; flex-direction: column; }
+.stat b { font-size: 1.8rem; color: var(--navy); line-height: 1.1; }
+.stat span { color: var(--muted); font-size: 0.85rem; }
+.stat-warn { border-color: var(--warn); background: var(--warn-soft); }
+.stat-warn b { color: var(--warn); }
+.teach-card { padding: 1rem 1.2rem; }
+.teach-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.teach-head a { color: var(--ink); }
+.teach-links { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; }
+.teach-links a { font-size: 0.85rem; padding: 0.3rem 0.7rem; border-radius: 6px; background: #eef2f7; color: var(--navy); }
+.teach-links a:hover { background: #dfe7f1; text-decoration: none; }
+
+/* Course tabs */
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--line); margin: 0 0 1.25rem; }
+.tabs a { padding: 0.55rem 0.9rem; color: var(--muted); font-weight: 600; font-size: 0.9rem; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--navy); text-decoration: none; border-bottom-color: var(--blue); }
+.table-wrap { overflow-x: auto; }
+.note.stack { flex-direction: column; align-items: flex-start; gap: 0.15rem; }

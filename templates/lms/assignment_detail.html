@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ assignment.title }} | Daftar LMS{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <p class="eyebrow"><a href="{% url 'assignment_list' assignment.course.id %}">{{ assignment.course.code }} assignments</a></p>
+    <h1>{{ assignment.title }}</h1>
+    <p class="muted">Due {{ assignment.due_at|date:"l j M Y, H:i" }} &middot; marked out of {{ assignment.max_score }}</p>
+  </div>
+</div>
+{% if assignment.instructions %}<div class="card"><p>{{ assignment.instructions|linebreaksbr }}</p></div>{% endif %}
+
+{% if is_teacher %}
+<h2 class="section-title">Submissions</h2>
+<table>
+  <tr><th>Student</th><th>Handed in</th><th>File</th><th>Mark</th><th></th></tr>
+  {% for student, sub in rows %}
+  <tr>
+    <td>{{ student.get_full_name }} <span class="muted">{{ student.university_id }}</span></td>
+    <td>{% if sub %}{{ sub.submitted_at|date:"j M, H:i" }}{% if sub.is_late %} <span class="tag">Late</span>{% endif %}{% else %}<span class="muted">Nothing yet</span>{% endif %}</td>
+    <td>{% if sub.file %}<a href="{% url 'submission_download' sub.id %}">Download</a>{% elif sub %}Text{% endif %}</td>
+    <td>{% if sub.score is not None %}{{ sub.score }}/{{ assignment.max_score }}{% elif sub %}<span class="tag">To mark</span>{% endif %}</td>
+    <td>{% if sub %}<a href="{% url 'submission_grade' sub.id %}">{% if sub.score is not None %}Edit mark{% else %}Mark{% endif %}</a>{% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="5" class="muted">No students enrolled.</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+  {% if submission %}
+  <div class="card">
+    <h3>Your submission {% if submission.is_late %}<span class="tag">Late</span>{% endif %}</h3>
+    <p class="muted">Handed in {{ submission.submitted_at|date:"j M Y, H:i" }}</p>
+    {% if submission.file %}<p><a href="{% url 'submission_download' submission.id %}">Download your file</a></p>{% endif %}
+    {% if submission.text %}<p>{{ submission.text|linebreaksbr }}</p>{% endif %}
+    {% if submission.score is not None %}
+    <h3>Mark: {{ submission.score }}/{{ assignment.max_score }}</h3>
+    {% if submission.feedback %}<p><b>Feedback:</b> {{ submission.feedback|linebreaksbr }}</p>{% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if form %}
+  <div class="card">
+    <h3>{% if submission %}Change your submission{% else %}Hand in your work{% endif %}</h3>
+    {% if assignment.past_due %}<p class="flash error">The deadline has passed. You can still hand in, but it will be marked late.</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <p class="muted small">PDF, PNG, JPEG or TXT, up to 10 MB.</p>
+      <button type="submit" class="btn btn-primary">Submit</button>
+    </form>
+  </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

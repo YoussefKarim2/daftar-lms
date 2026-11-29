@@ -8,7 +8,7 @@ from accounts.permissions import admin_required, staff_required
 from ..access import require_teacher, teaches
 from ..audit import record
 from ..forms import GradeForm
-from ..models import AuditEvent, Course, Grade
+from ..models import AuditEvent, Course, Grade, Submission
 from ..notify import notify
 
 
@@ -31,11 +31,15 @@ def grade_detail(request, grade_id):
 @staff_required
 def gradebook(request, course_id):
     course = require_teacher(request.user, get_object_or_404(Course, pk=course_id))
+    # Like Moodle's grader report: one column per assignment, then the course grade.
+    assignments = list(course.assignments.all())
+    marks = {(s.student_id, s.assignment_id): s.score for s in Submission.objects.filter(assignment__course=course)}
     rows = []
     for enrolment in course.enrolments.select_related("student"):
-        grade = Grade.objects.filter(course=course, student=enrolment.student).first()
-        rows.append((enrolment.student, grade))
-    return render(request, "lms/gradebook.html", {"course": course, "rows": rows})
+        student = enrolment.student
+        grade = Grade.objects.filter(course=course, student=student).first()
+        rows.append((student, [marks.get((student.id, a.id)) for a in assignments], grade))
+    return render(request, "lms/gradebook.html", {"course": course, "rows": rows, "assignments": assignments})
 
 
 @login_required

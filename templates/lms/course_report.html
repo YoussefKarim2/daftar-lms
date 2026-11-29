@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Report | {{ course.code }}{% endblock %}
+{% block content %}
+<div class="pagehead"><div><p class="eyebrow">{{ course.code }}</p><h1>Course report</h1>
+<p class="muted">{{ sessions }} attendance session{{ sessions|pluralize }} &middot; {{ assignments }} assignment{{ assignments|pluralize }}</p></div></div>
+{% include "lms/course_tabs.html" with is_teacher=True %}
+<table>
+  <tr><th>Student</th><th>Attendance</th><th>Quiz average</th><th>Assignments handed in</th><th>Course grade</th></tr>
+  {% for row in rows %}
+  <tr>
+    <td>{{ row.student.get_full_name }} <span class="muted">{{ row.student.university_id }}</span></td>
+    <td>{% if row.attendance is None %}<span class="muted">-</span>{% else %}<span class="tag {% if row.attendance >= 75 %}tag-ok{% endif %}">{{ row.attendance }}%</span>{% endif %}</td>
+    <td>{% if row.quiz_avg is None %}<span class="muted">-</span>{% else %}{{ row.quiz_avg }}%{% endif %}</td>
+    <td>{{ row.handed_in }} / {{ assignments }}</td>
+    <td>{{ row.grade|default:"-" }}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="5" class="muted">No students enrolled.</td></tr>
+  {% endfor %}
+</table>
+<p class="muted small">Attendance counts present and late. Below 75% is shown in amber.</p>
+{% endblock %}

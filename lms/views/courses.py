@@ -3,6 +3,7 @@ from datetime import timedelta
 import bleach
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,7 +15,7 @@ from accounts.permissions import role_required, staff_required
 from ..access import can_view_course, require_teacher, teaches
 from ..audit import record
 from ..forms import AnnouncementForm, CourseForm, MaterialForm
-from ..models import Announcement, Course, Enrolment, Material, Quiz
+from ..models import Announcement, Assignment, Course, Enrolment, Material, Quiz, Submission
 from ..notify import enrolled_students, notify
 
 # Tags a teacher may use in an announcement. Anything else, <script> included, is stripped.
@@ -34,15 +35,22 @@ def dashboard(request):
 
     now = timezone.now()
     next_two_weeks = (now, now + timedelta(days=14))
-    announcements = Announcement.objects.filter(course__in=courses, due_at__range=next_two_weeks)
-    quizzes = Quiz.objects.filter(course__in=courses, due_at__range=next_two_weeks)
-    upcoming = sorted([*announcements.select_related("course"), *quizzes.select_related("course")], key=lambda item: item.due_at)
+    upcoming = []
+    for model in (Announcement, Quiz, Assignment):
+        upcoming += model.objects.filter(course__in=courses, due_at__range=next_two_weeks).select_related("course")
+    upcoming.sort(key=lambda item: item.due_at)
 
-    return render(request, "lms/dashboard.html", {
-        "courses": courses,
-        "upcoming": upcoming,
-        "recent": user.notifications.all()[:5],
-    })
+    context = {"courses": courses, "upcoming": upcoming, "recent": user.notifications.all()[:5]}
+    if user.staff_member():
+        to_grade = Submission.objects.filter(assignment__course__in=courses, score__isnull=True)
+        context.update({
+            "courses": courses.annotate(students=Count("enrolments", distinct=True), tasks=Count("assignments", distinct=True)),
+            "to_grade": to_grade.select_related("assignment__course", "student")[:8],
+            "to_grade_count": to_grade.count(),
+            "student_count": Enrolment.objects.filter(course__in=courses).values("student").distinct().count(),
+        })
+        return render(request, "lms/dashboard_teacher.html", context)
+    return render(request, "lms/dashboard.html", context)
 
 
 @login_required

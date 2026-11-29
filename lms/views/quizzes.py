@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from accounts.models import User
 from accounts.permissions import staff_required
 
-from ..access import can_view_course, require_teacher
+from ..access import can_view_course, require_teacher, teaches
 from ..audit import record
 from ..forms import QuestionForm, QuizForm
 from ..models import Course, Quiz, QuizAttempt
@@ -19,7 +19,9 @@ def quiz_list(request, course_id):
     if not can_view_course(request.user, course):
         raise PermissionDenied("Enrol in the course to see its quizzes.")
     taken = set(QuizAttempt.objects.filter(student=request.user, quiz__course=course).values_list("quiz_id", flat=True))
-    return render(request, "lms/quiz_list.html", {"course": course, "quizzes": course.quizzes.all(), "taken": taken})
+    return render(request, "lms/quiz_list.html", {
+        "course": course, "quizzes": course.quizzes.all(), "taken": taken, "is_teacher": teaches(request.user, course),
+    })
 
 
 @login_required

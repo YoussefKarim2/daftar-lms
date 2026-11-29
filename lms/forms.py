@@ -1,11 +1,19 @@
 from django import forms
 
-from .models import Announcement, AttendanceSession, Course, Grade, Material, Question, Quiz
+from .models import Announcement, Assignment, AttendanceSession, Course, Grade, Material, Question, Quiz, Submission
 
 # Input validation follows the OWASP cheat sheet: allow-list what is accepted
 # and reject the rest, rather than trying to list every bad input.
 ALLOWED_UPLOAD_TYPES = {"application/pdf", "image/png", "image/jpeg", "text/plain"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+
+def check_upload(upload):
+    if upload.size > MAX_UPLOAD_BYTES:
+        raise forms.ValidationError("File must be 10 MB or smaller.")
+    if upload.content_type not in ALLOWED_UPLOAD_TYPES:
+        raise forms.ValidationError("Allowed types: PDF, PNG, JPEG, TXT.")
+    return upload
 
 
 DUE_WIDGET = forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")
@@ -37,12 +45,7 @@ class MaterialForm(forms.ModelForm):
         fields = ["title", "file"]
 
     def clean_file(self):
-        upload = self.cleaned_data["file"]
-        if upload.size > MAX_UPLOAD_BYTES:
-            raise forms.ValidationError("File must be 10 MB or smaller.")
-        if upload.content_type not in ALLOWED_UPLOAD_TYPES:
-            raise forms.ValidationError("Allowed types: PDF, PNG, JPEG, TXT.")
-        return upload
+        return check_upload(self.cleaned_data["file"])
 
 
 class GradeForm(forms.ModelForm):
@@ -76,3 +79,48 @@ class QuestionForm(forms.ModelForm):
     class Meta:
         model = Question
         fields = ["text", "option_a", "option_b", "option_c", "option_d", "correct"]
+
+
+class AssignmentForm(forms.ModelForm):
+    class Meta:
+        model = Assignment
+        fields = ["title", "instructions", "due_at", "max_score"]
+        widgets = {"due_at": DUE_WIDGET}
+        labels = {"due_at": "Due date", "max_score": "Marks out of"}
+
+
+class SubmissionForm(forms.ModelForm):
+    class Meta:
+        model = Submission
+        fields = ["file", "text"]
+        labels = {"file": "Upload your work", "text": "Or type your answer"}
+
+    def clean_file(self):
+        upload = self.cleaned_data["file"]
+        # Only check a new upload. An earlier file already passed.
+        if upload and hasattr(upload, "content_type"):
+            check_upload(upload)
+        return upload
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("file") and not data.get("text", "").strip():
+            raise forms.ValidationError("Upload a file or type an answer.")
+        return data
+
+
+class SubmissionGradeForm(forms.ModelForm):
+    class Meta:
+        model = Submission
+        fields = ["score", "feedback"]
+
+    def clean_score(self):
+        score = self.cleaned_data["score"]
+        top = self.instance.assignment.max_score
+        if score is None or not 0 <= score <= top:
+            raise forms.ValidationError(f"Score must be between 0 and {top}.")
+        return score
+
+
+class AddStudentForm(forms.Form):
+    university_id = forms.CharField(max_length=20, label="Student university ID")

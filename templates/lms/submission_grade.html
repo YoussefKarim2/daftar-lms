@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Mark submission | Daftar LMS{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card">
+    <p class="eyebrow">{{ submission.assignment.course.code }} &middot; {{ submission.assignment.title }}</p>
+    <h1>{{ submission.student.get_full_name }}</h1>
+    <p class="muted">Handed in {{ submission.submitted_at|date:"j M Y, H:i" }}{% if submission.is_late %} <span class="tag">Late</span>{% endif %}</p>
+    {% if submission.file %}<p><a class="btn btn-secondary" href="{% url 'submission_download' submission.id %}">Download their file</a></p>{% endif %}
+    {% if submission.text %}<div class="card"><p>{{ submission.text|linebreaksbr }}</p></div>{% endif %}
+    <form method="post" class="form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <p class="muted small">Marked out of {{ submission.assignment.max_score }}. The student is notified when you save.</p>
+      <button type="submit" class="btn btn-primary btn-block">Save mark</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

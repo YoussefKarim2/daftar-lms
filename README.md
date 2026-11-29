@@ -1,6 +1,6 @@
 # Daftar LMS: KH6000CMD coursework build
 
-A Django learning management system for the Simpsons University scenario: courses, announcements with due dates, materials, quizzes, attendance, grades and notifications, with separate student and teacher portals.
+A Django learning management system for the Simpsons University scenario: courses, announcements with due dates, materials, assignments with marking, quizzes, attendance, grades and notifications, with separate student and teacher portals. Teachers get their own dashboard (submissions to mark, deadlines, course shortcuts), a participants list, a Moodle-style gradebook and a per-student course report.
 
 The git history shows the security work step by step:
 
@@ -35,15 +35,15 @@ Every account must use two-step login. On first sign-in you are asked to scan a 
 | `accounts/permissions.py` | Role decorators (RBAC) |
 | `accounts/fields.py`, `accounts/mfa.py` | AES-256-GCM field encryption, TOTP codes |
 | `lms/access.py` | Ownership checks used by every course page |
-| `lms/views/` | One file per feature: courses, grades, quizzes, attendance, notifications |
+| `lms/views/` | One file per feature: courses, assignments, participants and reports, grades, quizzes, attendance, notifications |
 | `lms/forms.py` | Input validation and upload allow-list |
-| `lms/tests.py` | 43 security tests |
+| `lms/tests.py` | 52 security tests |
 
 For production, set `DJANGO_SECRET_KEY`, `DJANGO_FIELD_KEY`, `DJANGO_DEBUG=0` and `DJANGO_ALLOWED_HOSTS` (see `.env.example`).
 
 ## Security features
 
-Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test lms`, 43 tests).
+Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test lms`, 52 tests).
 
 | # | Security feature | Threat it stops (OWASP Top 10:2025) | Tool / technique | Where in the code | Proof |
 |---|---|---|---|---|---|
@@ -72,6 +72,8 @@ Each control below is in the code and, where it can be, covered by an automated 
 | 23 | Secrets kept out of the code | Keys leaking through the source code (A02) | SECRET_KEY, DEBUG and the encryption key read from environment variables | `config/settings.py` | .env.example |
 | 24 | Safe error handling | Error pages leaking internal details (A10) | DEBUG off in production; plain 403 and 404 pages | `config/settings.py` | check --deploy |
 | 25 | Teacher sign-up with admin approval | Someone registering as a teacher to change grades (A01) | Teachers pass the OTP step, then the account stays inactive until an admin ticks Active; admins get a notification and the change is audited; nobody can register as admin | `accounts/views.py`, `accounts/forms.py` | 3 teacher sign-up tests |
+| 26 | Assignment submissions | Students opening or marking each other's work (A01) | Only the owner or the course teacher can download a submission; only the course teacher can mark; marked work is locked for the student | `lms/views/assignments.py` | 4 teacher-tools tests |
+| 27 | Teacher course tools | Students reaching participants, reports or gradebook (A01) | Participants, gradebook and report pages use require_teacher on every request; adding a student is audited and checks the university ID | `lms/views/participants.py, lms/access.py` | test_participants_add_and_remove_teacher_only, test_teacher_dashboard_and_report |
 
 ## Testing tools
 
@@ -79,7 +81,7 @@ Each control below is in the code and, where it can be, covered by an automated 
 |---|---|---|
 | Bandit | Static analysis (SAST) of the Python code | Found the SQL injection (B608) in the baseline; 0 medium or high issues in the final build |
 | pyflakes | Finds unused imports and dead code | Clean |
-| Django test runner | Attacker-style tests run against the app through its test client | 43 tests pass |
+| Django test runner | Attacker-style tests run against the app through its test client | 52 tests pass |
 | manage.py check --deploy | Audits the production security settings | No issues with a real secret key |
 | Playwright (headless Chromium) | Opens the pages in a real browser for checks and screenshots | Screenshots used in this report |
 | curl | Reads the HTTP security headers and cookie flags | Header evidence in evidence/03_post_fix.txt |

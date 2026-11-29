@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Assignments | {{ course.code }}{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div><p class="eyebrow">{{ course.code }}</p><h1>Assignments</h1></div>
+  {% if is_teacher %}<div class="toolbar"><a class="btn btn-primary" href="{% url 'assignment_create' course.id %}">New assignment</a></div>{% endif %}
+</div>
+{% include "lms/course_tabs.html" %}
+<table>
+  <tr><th>Assignment</th><th>Due</th><th>Out of</th><th>{% if is_teacher %}Handed in{% else %}Status{% endif %}</th></tr>
+  {% for assignment, mine in rows %}
+  <tr>
+    <td><a href="{% url 'assignment_detail' assignment.id %}">{{ assignment.title }}</a></td>
+    <td>{{ assignment.due_at|date:"j M Y, H:i" }}{% if assignment.past_due %} <span class="tag">Closed</span>{% endif %}</td>
+    <td>{{ assignment.max_score }}</td>
+    <td>
+      {% if is_teacher %}{{ assignment.submissions.count }}
+      {% elif mine.score is not None %}<span class="tag tag-ok">Marked {{ mine.score }}/{{ assignment.max_score }}</span>
+      {% elif mine %}<span class="tag tag-ok">Submitted</span>{% if mine.is_late %} <span class="tag">Late</span>{% endif %}
+      {% else %}<span class="muted">Not submitted</span>{% endif %}
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="4" class="muted">No assignments yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

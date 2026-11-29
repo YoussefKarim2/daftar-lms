@@ -170,3 +170,45 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class Assignment(models.Model):
+    kind = "Assignment"
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="assignments")
+    title = models.CharField(max_length=120)
+    instructions = models.TextField(max_length=4000, blank=True)
+    due_at = models.DateTimeField()
+    max_score = models.PositiveIntegerField(default=100)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["due_at"]
+
+    def __str__(self):
+        return f"{self.course.code}: {self.title}"
+
+    def past_due(self):
+        return self.due_at < timezone.now()
+
+
+class Submission(models.Model):
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="submissions")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="submissions")
+    file = models.FileField(upload_to="submissions/", blank=True)
+    text = models.TextField(max_length=4000, blank=True)
+    submitted_at = models.DateTimeField(default=timezone.now)
+    score = models.PositiveIntegerField(null=True, blank=True)
+    feedback = models.TextField(max_length=2000, blank=True)
+    graded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["submitted_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["assignment", "student"], name="one_submission_per_assignment")
+        ]
+
+    def is_late(self):
+        return self.submitted_at > self.assignment.due_at

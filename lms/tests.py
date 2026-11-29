@@ -13,6 +13,7 @@ from accounts.models import User
 from accounts.middleware import RateLimitMiddleware
 from lms.models import (
     Announcement,
+    Assignment,
     AttendanceSession,
     AuditEvent,
     Course,
@@ -23,6 +24,7 @@ from lms.models import (
     Question,
     Quiz,
     QuizAttempt,
+    Submission,
 )
 
 PASSWORD = "Daftar-Test-2026!"
@@ -412,3 +414,87 @@ class CourseContentAccessTests(TestCase):
         sign_in(self.client, "skinner")
         self.client.post(f"/courses/{self.course.id}/enrol/")
         self.assertFalse(Enrolment.objects.filter(student=self.teacher).exists())
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class TeacherToolsTests(TestCase):
+    def setUp(self):
+        self.teacher = User.objects.create_user("t1", password=PASSWORD, role=User.INSTRUCTOR, university_id="T1")
+        self.other = User.objects.create_user("t2", password=PASSWORD, role=User.INSTRUCTOR, university_id="T2")
+        self.alice = User.objects.create_user("alice", password=PASSWORD, role=User.STUDENT, university_id="S1")
+        self.bob = User.objects.create_user("bob", password=PASSWORD, role=User.STUDENT, university_id="S2")
+        self.course = Course.objects.create(code="KH1", title="Test", instructor=self.teacher)
+        Enrolment.objects.create(course=self.course, student=self.alice)
+        Enrolment.objects.create(course=self.course, student=self.bob)
+        self.task = Assignment.objects.create(
+            course=self.course, title="Essay", due_at=timezone.now() + timedelta(days=1), max_score=20, created_by=self.teacher
+        )
+
+    def submit(self, who, data):
+        sign_in(self.client, who)
+        return self.client.post(f"/assignments/{self.task.id}/", data)
+
+    def test_student_can_submit_and_teacher_sees_it(self):
+        self.submit("alice", {"text": "My essay"})
+        sub = Submission.objects.get(student=self.alice)
+        self.assertFalse(sub.is_late())
+        sign_in(self.client, "t1")
+        self.assertContains(self.client.get(f"/assignments/{self.task.id}/"), "To mark")
+
+    def test_bad_file_type_is_rejected(self):
+        upload = SimpleUploadedFile("evil.html", b"<script>alert(1)</script>", content_type="text/html")
+        self.submit("alice", {"file": upload})
+        self.assertFalse(Submission.objects.exists())
+
+    def test_late_submission_is_flagged(self):
+        self.task.due_at = timezone.now() - timedelta(hours=1)
+        self.task.save()
+        self.submit("alice", {"text": "Sorry"})
+        self.assertTrue(Submission.objects.get(student=self.alice).is_late())
+
+    def test_student_cannot_mark_or_open_another_submission(self):
+        sub = Submission.objects.create(assignment=self.task, student=self.alice, text="x",
+                                        file=SimpleUploadedFile("a.txt", b"hi", content_type="text/plain"))
+        sign_in(self.client, "bob")
+        self.assertEqual(self.client.post(f"/submissions/{sub.id}/grade/", {"score": 20}).status_code, 403)
+        self.assertEqual(self.client.get(f"/submissions/{sub.id}/download/").status_code, 403)
+
+    def test_teacher_of_another_course_cannot_mark(self):
+        sub = Submission.objects.create(assignment=self.task, student=self.alice, text="x")
+        sign_in(self.client, "t2")
+        self.assertEqual(self.client.post(f"/submissions/{sub.id}/grade/", {"score": 20}).status_code, 403)
+
+    def test_mark_above_maximum_is_refused_and_valid_mark_notifies(self):
+        sub = Submission.objects.create(assignment=self.task, student=self.alice, text="x")
+        sign_in(self.client, "t1")
+        self.client.post(f"/submissions/{sub.id}/grade/", {"score": 25, "feedback": ""})
+        sub.refresh_from_db()
+        self.assertIsNone(sub.score)
+        self.client.post(f"/submissions/{sub.id}/grade/", {"score": 18, "feedback": "Good"})
+        sub.refresh_from_db()
+        self.assertEqual(sub.score, 18)
+        self.assertTrue(self.alice.notifications.filter(message__contains="marked").exists())
+
+    def test_marked_work_cannot_be_changed_by_student(self):
+        Submission.objects.create(assignment=self.task, student=self.alice, text="old", score=10)
+        self.submit("alice", {"text": "new"})
+        self.assertEqual(Submission.objects.get(student=self.alice).text, "old")
+
+    def test_participants_add_and_remove_teacher_only(self):
+        carol = User.objects.create_user("carol", password=PASSWORD, role=User.STUDENT, university_id="S3")
+        sign_in(self.client, "bob")
+        self.assertEqual(self.client.post(f"/courses/{self.course.id}/participants/", {"university_id": "S3"}).status_code, 403)
+        sign_in(self.client, "t1")
+        self.client.post(f"/courses/{self.course.id}/participants/", {"university_id": "S3"})
+        self.assertTrue(Enrolment.objects.filter(course=self.course, student=carol).exists())
+        self.client.post(f"/courses/{self.course.id}/participants/{carol.id}/remove/")
+        self.assertFalse(Enrolment.objects.filter(course=self.course, student=carol).exists())
+
+    def test_teacher_dashboard_and_report(self):
+        Submission.objects.create(assignment=self.task, student=self.alice, text="x")
+        sign_in(self.client, "t1")
+        self.assertContains(self.client.get("/"), "Submissions to mark")
+        self.assertEqual(self.client.get(f"/courses/{self.course.id}/report/").status_code, 200)
+        sign_in(self.client, "alice")
+        self.assertEqual(self.client.get(f"/courses/{self.course.id}/report/").status_code, 403)
+        self.assertNotContains(self.client.get("/"), "Submissions to mark")

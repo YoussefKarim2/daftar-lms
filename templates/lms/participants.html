@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Participants | {{ course.code }}{% endblock %}
+{% block content %}
+<div class="pagehead"><div><p class="eyebrow">{{ course.code }}</p><h1>Participants</h1></div></div>
+{% include "lms/course_tabs.html" with is_teacher=True %}
+<div class="two-col">
+  <section>
+    <table>
+      <tr><th>University ID</th><th>Name</th><th>Email</th><th>Enrolled</th><th></th></tr>
+      {% for e in enrolments %}
+      <tr>
+        <td>{{ e.student.university_id }}</td>
+        <td>{{ e.student.get_full_name }}</td>
+        <td>{{ e.student.email }}</td>
+        <td>{{ e.enrolled_at|date:"j M Y" }}</td>
+        <td><form method="post" action="{% url 'participant_remove' course.id e.student.id %}">{% csrf_token %}<button class="btn-link" type="submit">Remove</button></form></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="muted">No students enrolled yet.</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+  <aside>
+    <div class="card">
+      <h3>Add a student</h3>
+      <form method="post" class="form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-primary btn-block">Add to {{ course.code }}</button>
+      </form>
+    </div>
+  </aside>
+</div>
+{% endblock %}

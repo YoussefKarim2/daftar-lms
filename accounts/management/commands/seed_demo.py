@@ -7,6 +7,7 @@ from accounts.mfa import new_secret
 from accounts.models import User
 from lms.models import (
     Announcement,
+    Assignment,
     AttendanceRecord,
     AttendanceSession,
     Course,
@@ -14,6 +15,7 @@ from lms.models import (
     Grade,
     Question,
     Quiz,
+    Submission,
 )
 from lms.notify import notify
 
@@ -144,5 +146,19 @@ class Command(BaseCommand):
         if made:
             AttendanceRecord.objects.create(session=session, student=users["bart"], status="present")
             AttendanceRecord.objects.create(session=session, student=users["lisa"], status="late")
+
+        report, made = Assignment.objects.get_or_create(
+            course=security, title="Risk assessment draft",
+            defaults={"instructions": "Upload a one-page risk table for the Simpsons University LMS.",
+                      "due_at": now + timedelta(days=5), "max_score": 20, "created_by": users["skinner"]},
+        )
+        if made:
+            Submission.objects.create(assignment=report, student=users["lisa"], text="Risk table attached in the text below.")
+            Submission.objects.create(assignment=report, student=users["bart"], text="Here is my draft.",
+                                      score=11, feedback="Add likelihood scores.", graded_by=users["skinner"])
+        Assignment.objects.get_or_create(
+            course=courses["KH5010"], title="Subnetting worksheet",
+            defaults={"due_at": now + timedelta(days=8), "max_score": 10, "created_by": users["krabappel"]},
+        )
 
         self.stdout.write(f"Demo data loaded. Password for every demo account: {PASSWORD}")

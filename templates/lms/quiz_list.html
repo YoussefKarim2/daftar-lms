@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Quizzes | {{ course.code }}{% endblock %}
 {% block content %}
-<h1>Quizzes: {{ course.code }}</h1>
-{% if user.role != "student" %}
-<div class="actions"><a class="button" href="{% url 'quiz_create' course.id %}">New quiz</a></div>
-{% endif %}
+<div class="pagehead">
+  <div><p class="eyebrow">{{ course.code }}</p><h1>Quizzes</h1></div>
+  {% if is_teacher %}<div class="toolbar"><a class="btn btn-primary" href="{% url 'quiz_create' course.id %}">New quiz</a></div>{% endif %}
+</div>
+{% include "lms/course_tabs.html" %}
 <table>
   <tr><th>Quiz</th><th>Closes</th><th>Status</th><th></th></tr>
   {% for quiz in quizzes %}
@@ -16,7 +17,7 @@
       {% if user.role == "student" %}
         {% if quiz.id in taken %}<span class="muted">Completed</span>
         {% elif quiz.is_open and not quiz.past_due %}<a href="{% url 'quiz_take' quiz.id %}">Take</a>{% endif %}
-      {% else %}
+      {% elif is_teacher %}
         <a href="{% url 'quiz_results' quiz.id %}">Results</a> ·
         <a href="{% url 'question_add' quiz.id %}">Add question</a>
       {% endif %}

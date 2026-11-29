@@ -7,14 +7,15 @@
   <p>Instructor: {{ course.instructor.get_full_name }}</p>
 </div>
 
+{% if can_view %}{% include "lms/course_tabs.html" %}{% endif %}
+
 <div class="toolbar">
   {% if user.role == "student" and not enrolled %}
   <form method="post" action="{% url 'enrol' course.id %}">{% csrf_token %}<button type="submit" class="btn btn-primary">Enrol in this course</button></form>
   {% endif %}
-  {% if can_view %}<a class="btn btn-secondary" href="{% url 'quiz_list' course.id %}">Quizzes</a>{% endif %}
   {% if is_teacher %}
-  <a class="btn btn-secondary" href="{% url 'attendance_sessions' course.id %}">Attendance</a>
-  <a class="btn btn-secondary" href="{% url 'gradebook' course.id %}">Gradebook</a>
+  <a class="btn btn-primary" href="{% url 'assignment_create' course.id %}">New assignment</a>
+  <a class="btn btn-secondary" href="{% url 'quiz_create' course.id %}">New quiz</a>
   <a class="btn btn-secondary" href="{% url 'announcement_new' course.id %}">New announcement</a>
   <a class="btn btn-secondary" href="{% url 'material_new' course.id %}">Upload material</a>
   {% endif %}

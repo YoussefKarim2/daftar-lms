@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <p class="eyebrow">{{ user.get_role_display }} dashboard</p>
+    <h1>Welcome back, {{ user.first_name|default:user.username }}</h1>
+  </div>
+  <div class="toolbar">
+    <a class="btn btn-primary" href="{% url 'course_create' %}">New course</a>
+    <a class="btn btn-secondary" href="{% url 'student_search' %}">Find a student</a>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><b>{{ courses|length }}</b><span>{% if user.role == "admin" %}Courses{% else %}Courses I teach{% endif %}</span></div>
+  <div class="stat"><b>{{ student_count }}</b><span>Students</span></div>
+  <div class="stat {% if to_grade_count %}stat-warn{% endif %}"><b>{{ to_grade_count }}</b><span>Submissions to mark</span></div>
+  <div class="stat"><b>{{ upcoming|length }}</b><span>Deadlines in 14 days</span></div>
+</div>
+
+<div class="two-col">
+  <section>
+    <h2 class="section-title">My courses</h2>
+    {% for course in courses %}
+    <div class="card teach-card">
+      <div class="teach-head">
+        <a href="{% url 'course_detail' course.id %}"><span class="course-code">{{ course.code }}</span> <span class="course-title">{{ course.title }}</span></a>
+        <span class="muted">{{ course.students }} student{{ course.students|pluralize }} &middot; {{ course.tasks }} assignment{{ course.tasks|pluralize }}</span>
+      </div>
+      <div class="teach-links">
+        <a href="{% url 'participants' course.id %}">Participants</a>
+        <a href="{% url 'assignment_list' course.id %}">Assignments</a>
+        <a href="{% url 'quiz_list' course.id %}">Quizzes</a>
+        <a href="{% url 'attendance_sessions' course.id %}">Attendance</a>
+        <a href="{% url 'gradebook' course.id %}">Gradebook</a>
+        <a href="{% url 'course_report' course.id %}">Report</a>
+      </div>
+    </div>
+    {% empty %}
+    <div class="empty">You do not teach any courses yet. <a href="{% url 'course_create' %}">Create one</a>.</div>
+    {% endfor %}
+  </section>
+
+  <aside>
+    <h2 class="section-title">Needs marking</h2>
+    <div class="card list-card">
+      {% for sub in to_grade %}
+      <a class="note stack" href="{% url 'submission_grade' sub.id %}">
+        <span>{{ sub.student.get_full_name }} &middot; {{ sub.assignment.title }}{% if sub.is_late %} <span class="tag">Late</span>{% endif %}</span>
+        <span class="muted">{{ sub.assignment.course.code }} &middot; handed in {{ sub.submitted_at|timesince }} ago</span>
+      </a>
+      {% empty %}
+      <p class="muted pad">Nothing waiting to be marked.</p>
+      {% endfor %}
+    </div>
+
+    <h2 class="section-title">Coming up</h2>
+    <div class="card list-card">
+      {% for item in upcoming %}
+      <div class="deadline">
+        <span class="deadline-date"><b>{{ item.due_at|date:"j" }}</b>{{ item.due_at|date:"M" }}</span>
+        <span class="deadline-body">
+          <span class="deadline-title">{{ item.title }}</span>
+          <span class="muted">{{ item.course.code }} &middot; {{ item.kind }} &middot; {{ item.due_at|date:"D H:i" }}</span>
+        </span>
+      </div>
+      {% empty %}
+      <p class="muted pad">Nothing due in the next 14 days.</p>
+      {% endfor %}
+    </div>
+
+    <h2 class="section-title">Latest notifications</h2>
+    <div class="card list-card">
+      {% for note in recent %}
+      <a class="note {% if not note.is_read %}unread{% endif %}" href="{{ note.link|default:'#' }}">
+        <span>{{ note.message }}</span>
+        <span class="muted">{{ note.created_at|timesince }} ago</span>
+      </a>
+      {% empty %}
+      <p class="muted pad">No notifications yet.</p>
+      {% endfor %}
+      <a class="list-footer" href="{% url 'notifications' %}">View all</a>
+    </div>
+  </aside>
+</div>
+{% endblock %}
