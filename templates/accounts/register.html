@@ -1,12 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Register | Daftar LMS{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>Student registration</h1>
-  <form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Create account</button>
-  </form>
+<div class="narrow">
+  <div class="card">
+    <h1>Student registration</h1>
+    <p class="muted">Passwords need at least 12 characters with an uppercase letter, a lowercase letter, a digit and a symbol.</p>
+    <form method="post" class="form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit" class="btn btn-primary btn-block">Create account</button>
+    </form>
+    <p class="muted center">Already registered? <a href="{% url 'login' %}">Sign in</a></p>
+  </div>
 </div>
 {% endblock %}

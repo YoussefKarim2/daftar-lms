@@ -1,41 +1,47 @@
 {% extends "base.html" %}
 {% block title %}{{ course.code }} | Daftar LMS{% endblock %}
 {% block content %}
-<h1>{{ course.code }} {{ course.title }}</h1>
-<p class="muted">Instructor: {{ course.instructor.get_full_name }}</p>
+<div class="course-hero">
+  <p class="eyebrow">{{ course.code }}</p>
+  <h1>{{ course.title }}</h1>
+  <p>Instructor: {{ course.instructor.get_full_name }}</p>
+</div>
 
-<div class="actions">
+<div class="toolbar">
   {% if user.role == "student" and not enrolled %}
-  <form method="post" action="{% url 'enrol' course.id %}">{% csrf_token %}<button type="submit">Enrol</button></form>
+  <form method="post" action="{% url 'enrol' course.id %}">{% csrf_token %}<button type="submit" class="btn btn-primary">Enrol in this course</button></form>
   {% endif %}
+  <a class="btn btn-secondary" href="{% url 'quiz_list' course.id %}">Quizzes</a>
   {% if user.role != "student" %}
-  <a class="button" href="{% url 'announcement_new' course.id %}">New announcement</a>
-  <a class="button" href="{% url 'material_new' course.id %}">Upload material</a>
-  <a class="button" href="{% url 'gradebook' course.id %}">Gradebook</a>
-  <a class="button" href="{% url 'attendance_sessions' course.id %}">Attendance</a>
-  {% endif %}
-  <a class="button" href="{% url 'quiz_list' course.id %}">Quizzes</a>
-  {% if user.role != "student" %}
+  <a class="btn btn-secondary" href="{% url 'attendance_sessions' course.id %}">Attendance</a>
+  <a class="btn btn-secondary" href="{% url 'gradebook' course.id %}">Gradebook</a>
+  <a class="btn btn-secondary" href="{% url 'announcement_new' course.id %}">New announcement</a>
+  <a class="btn btn-secondary" href="{% url 'material_new' course.id %}">Upload material</a>
   {% endif %}
 </div>
 
-<h2>Announcements</h2>
-{% for item in course.announcements.all %}
-<div class="card">
-  <strong>{{ item.title }}</strong>
-  <div class="muted">{{ item.author.get_full_name }}, {{ item.created_at|date:"j M Y H:i" }}</div>
-  <div>{{ item.body|safe }}</div>
+<div class="two-col">
+  <section>
+    <h2 class="section-title">Announcements</h2>
+    {% for item in course.announcements.all %}
+    <article class="card">
+      <h3>{{ item.title }}</h3>
+      <p class="muted">{{ item.author.get_full_name }} &middot; {{ item.created_at|date:"j M Y, H:i" }}</p>
+      <div class="prose">{{ item.body|safe }}</div>
+    </article>
+    {% empty %}
+    <div class="empty">No announcements yet.</div>
+    {% endfor %}
+  </section>
+  <aside>
+    <h2 class="section-title">Materials</h2>
+    <div class="card list-card">
+      {% for item in course.materials.all %}
+      <a class="list-row" href="{{ item.file.url }}"><span>{{ item.title }}</span><span class="muted">{{ item.uploaded_at|date:"j M" }}</span></a>
+      {% empty %}
+      <p class="muted">No materials uploaded.</p>
+      {% endfor %}
+    </div>
+  </aside>
 </div>
-{% empty %}
-<p class="muted">No announcements.</p>
-{% endfor %}
-
-<h2>Materials</h2>
-<ul>
-  {% for item in course.materials.all %}
-  <li><a href="{{ item.file.url }}">{{ item.title }}</a> <span class="muted">{{ item.uploaded_at|date:"j M Y" }}</span></li>
-  {% empty %}
-  <li class="muted">No materials.</li>
-  {% endfor %}
-</ul>
 {% endblock %}

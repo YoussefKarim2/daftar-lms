@@ -1,13 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Welcome, {{ user.first_name|default:user.username }}</h1>
-<h2>{% if user.role == "student" %}My courses{% elif user.role == "instructor" %}Courses I teach{% else %}All courses{% endif %}</h2>
-{% for course in courses %}
-<div class="card">
-  <a href="{% url 'course_detail' course.id %}"><strong>{{ course.code }}</strong> {{ course.title }}</a>
-  <div class="muted">Instructor: {{ course.instructor.get_full_name }}</div>
+<div class="pagehead">
+  <div>
+    <p class="eyebrow">{{ user.get_role_display }} dashboard</p>
+    <h1>Welcome back, {{ user.first_name|default:user.username }}</h1>
+  </div>
+  <a class="btn btn-secondary" href="{% url 'course_list' %}">Browse catalogue</a>
 </div>
-{% empty %}
-<p class="muted">No courses yet. <a href="{% url 'course_list' %}">Browse the catalogue</a>.</p>
-{% endfor %}
+
+<h2 class="section-title">{% if user.role == "student" %}My courses{% elif user.role == "instructor" %}Courses I teach{% else %}All courses{% endif %}</h2>
+<div class="grid">
+  {% for course in courses %}
+  <a class="course-card" href="{% url 'course_detail' course.id %}">
+    <span class="course-code">{{ course.code }}</span>
+    <span class="course-title">{{ course.title }}</span>
+    <span class="course-meta">{{ course.instructor.get_full_name }}</span>
+  </a>
+  {% empty %}
+  <div class="empty">No courses yet. <a href="{% url 'course_list' %}">Browse the catalogue</a> to enrol.</div>
+  {% endfor %}
+</div>
 {% endblock %}

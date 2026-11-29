@@ -6,28 +6,46 @@
   <title>{% block title %}Daftar LMS{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'style.css' %}">
 </head>
-<body>
-<header>
-  <a class="brand" href="{% url 'dashboard' %}">Daftar LMS</a>
-  {% if user.is_authenticated %}
-  <nav>
-    <a href="{% url 'course_list' %}">Courses</a>
-    {% if user.role == "student" %}<a href="{% url 'my_grades' %}">My grades</a> <a href="{% url 'my_attendance' %}">My attendance</a>{% endif %}
-    {% if user.role != "student" %}<a href="{% url 'student_search' %}">Find student</a>{% endif %}
-    {% if user.role == "admin" %}<a href="{% url 'user_list' %}">Users</a> <a href="{% url 'audit_log' %}">Audit log</a>{% endif %}
-  </nav>
-  <a href="{% url 'mfa_setup' %}">{% if user.mfa_enabled %}Two-step: on{% else %}Set up 2-step{% endif %}</a>
-  <form class="logout" method="post" action="{% url 'logout' %}">
-    {% csrf_token %}
-    <span>{{ user.username }} ({{ user.get_role_display }})</span>
-    <button type="submit">Log out</button>
-  </form>
-  {% endif %}
+<body class="{% if user.is_authenticated %}app{% else %}public{% endif %}">
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="{% url 'dashboard' %}">
+      <span class="brand-mark">D</span>
+      <span class="brand-text">Daftar <small>Simpsons University</small></span>
+    </a>
+    {% if user.is_authenticated %}
+    <nav class="mainnav">
+      <a href="{% url 'dashboard' %}">Dashboard</a>
+      <a href="{% url 'course_list' %}">Courses</a>
+      {% if user.role == "student" %}
+      <a href="{% url 'my_grades' %}">Grades</a>
+      <a href="{% url 'my_attendance' %}">Attendance</a>
+      {% else %}
+      <a href="{% url 'student_search' %}">Students</a>
+      {% endif %}
+      {% if user.role == "admin" %}
+      <a href="{% url 'user_list' %}">Users</a>
+      <a href="{% url 'audit_log' %}">Audit log</a>
+      {% endif %}
+    </nav>
+    <div class="usermenu">
+      <a class="pill {% if user.mfa_enabled %}pill-ok{% else %}pill-warn{% endif %}" href="{% url 'mfa_setup' %}">
+        {% if user.mfa_enabled %}2-step on{% else %}Set up 2-step{% endif %}
+      </a>
+      <span class="avatar">{{ user.first_name|default:user.username|first|upper }}</span>
+      <span class="who">{{ user.get_full_name|default:user.username }}<small>{{ user.get_role_display }}</small></span>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-ghost">Log out</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
 </header>
-<main>
+<main class="page">
   {% for message in messages %}<p class="flash {{ message.tags }}">{{ message }}</p>{% endfor %}
   {% block content %}{% endblock %}
 </main>
-<footer>Simpsons University. Daftar LMS coursework build.</footer>
+<footer class="footer">Daftar LMS &middot; Simpsons University &middot; KH6000CMD coursework build</footer>
 </body>
 </html>
