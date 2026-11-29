@@ -76,6 +76,9 @@ class SecurityControlTests(TestCase):
         sign_in(self.client, "bart")
         self.assertEqual(self.client.get("/students/search/", {"q": "Simpson"}).status_code, 403)
 
+    # The WAF would block these payloads first. It is switched off here so the
+    # test proves the ORM and bleach are safe on their own.
+    @override_settings(WAF_ENABLED=False)
     def test_sql_injection_returns_no_rows(self):
         sign_in(self.client, "skinner")
         injection = self.client.get("/students/search/", {"q": "' OR '1'='1"})
@@ -83,6 +86,7 @@ class SecurityControlTests(TestCase):
         real = self.client.get("/students/search/", {"q": "Simpson"})
         self.assertContains(real, "@simpsons-university.example")
 
+    @override_settings(WAF_ENABLED=False)
     def test_stored_xss_is_sanitised(self):
         sign_in(self.client, "skinner")
         self.client.post(
@@ -310,6 +314,39 @@ class TeacherSignupTests(TestCase):
         response = self.client.post("/accounts/register/", {**self.form, "role": "admin"})
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(username="newteacher").exists())
+
+
+class WafTests(TestCase):
+    def setUp(self):
+        self.teacher = User.objects.create_user("skinner", password=PASSWORD, role=User.INSTRUCTOR, university_id="T1")
+        self.course = Course.objects.create(code="KH1", title="Test", instructor=self.teacher)
+        sign_in(self.client, "skinner")
+
+    def test_sql_injection_is_blocked_and_logged(self):
+        response = self.client.get("/students/search/", {"q": "' OR '1'='1"})
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(AuditEvent.objects.filter(action="waf_block", detail__contains="SQL injection").exists())
+
+    def test_union_select_is_blocked(self):
+        self.assertEqual(self.client.get("/students/search/", {"q": "x UNION SELECT password FROM accounts_user"}).status_code, 403)
+
+    def test_script_in_a_form_is_blocked(self):
+        response = self.client.post(f"/courses/{self.course.id}/announcements/new/", {"title": "hi", "body": "<script>alert(1)</script>"})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Announcement.objects.exists())
+
+    def test_path_traversal_is_blocked(self):
+        self.assertEqual(self.client.get("/students/search/", {"q": "../../etc/passwd"}).status_code, 403)
+
+    def test_normal_input_passes(self):
+        self.assertEqual(self.client.get("/students/search/", {"q": "O'Brien"}).status_code, 200)
+        self.client.post(f"/courses/{self.course.id}/announcements/new/", {"title": "Exam", "body": "<strong>Room 4</strong> or online"})
+        self.assertTrue(Announcement.objects.filter(title="Exam").exists())
+
+    def test_passwords_are_not_inspected(self):
+        self.client.logout()
+        response = self.client.post("/accounts/login/", {"username": "skinner", "password": "' OR '1'='1"})
+        self.assertEqual(response.status_code, 200)
 
 
 class RateLimitTests(SimpleTestCase):

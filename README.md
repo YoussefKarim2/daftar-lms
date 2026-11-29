@@ -31,19 +31,19 @@ Every account must use two-step login. On first sign-in you are asked to scan a 
 | Folder or file | What it holds |
 |---|---|
 | `accounts/views.py` | Sign up with OTP, login with lockout and portals, two-step login, user management |
-| `accounts/middleware.py` | Security headers and CSP, rate limiting, the two-step login gate |
+| `accounts/middleware.py` | Security headers and CSP, the web application firewall, rate limiting, the two-step login gate |
 | `accounts/permissions.py` | Role decorators (RBAC) |
 | `accounts/fields.py`, `accounts/mfa.py` | AES-256-GCM field encryption, TOTP codes |
 | `lms/access.py` | Ownership checks used by every course page |
 | `lms/views/` | One file per feature: courses, assignments, participants and reports, grades, quizzes, attendance, notifications |
 | `lms/forms.py` | Input validation and upload allow-list |
-| `lms/tests.py` | 52 security tests |
+| `lms/tests.py` | 58 security tests |
 
 For production, set `DJANGO_SECRET_KEY`, `DJANGO_FIELD_KEY`, `DJANGO_DEBUG=0` and `DJANGO_ALLOWED_HOSTS` (see `.env.example`).
 
 ## Security features
 
-Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test lms`, 52 tests).
+Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test lms`, 58 tests).
 
 | # | Security feature | Threat it stops (OWASP Top 10:2025) | Tool / technique | Where in the code | Proof |
 |---|---|---|---|---|---|
@@ -74,6 +74,7 @@ Each control below is in the code and, where it can be, covered by an automated 
 | 25 | Teacher sign-up with admin approval | Someone registering as a teacher to change grades (A01) | Teachers pass the OTP step, then the account stays inactive until an admin ticks Active; admins get a notification and the change is audited; nobody can register as admin | `accounts/views.py`, `accounts/forms.py` | 3 teacher sign-up tests |
 | 26 | Assignment submissions | Students opening or marking each other's work (A01) | Only the owner or the course teacher can download a submission; only the course teacher can mark; marked work is locked for the student | `lms/views/assignments.py` | 4 teacher-tools tests |
 | 27 | Teacher course tools | Students reaching participants, reports or gradebook (A01) | Participants, gradebook and report pages use require_teacher on every request; adding a student is audited and checks the university ID | `lms/views/participants.py, lms/access.py` | test_participants_add_and_remove_teacher_only, test_teacher_dashboard_and_report |
+| 28 | Web application firewall (in the app) | Common XSS, SQL injection and path traversal payloads (A03, A01) | Django middleware with 7 regex rules on URL, query and form fields; 403 page and audit-log entry on a match; passwords skipped | `accounts/middleware.py` | 6 WAF tests |
 
 ## Testing tools
 
@@ -81,7 +82,7 @@ Each control below is in the code and, where it can be, covered by an automated 
 |---|---|---|
 | Bandit | Static analysis (SAST) of the Python code | Found the SQL injection (B608) in the baseline; 0 medium or high issues in the final build |
 | pyflakes | Finds unused imports and dead code | Clean |
-| Django test runner | Attacker-style tests run against the app through its test client | 52 tests pass |
+| Django test runner | Attacker-style tests run against the app through its test client | 58 tests pass |
 | manage.py check --deploy | Audits the production security settings | No issues with a real secret key |
 | Playwright (headless Chromium) | Opens the pages in a real browser for checks and screenshots | Screenshots used in this report |
 | curl | Reads the HTTP security headers and cookie flags | Header evidence in evidence/03_post_fix.txt |
@@ -93,7 +94,7 @@ These are specified in the report's architecture section and are set up on the s
 | Control | Tool |
 |---|---|
 | Network firewall + IDS/IPS | OPNsense |
-| Web application firewall | ModSecurity with the OWASP Core Rule Set |
+| Edge web application firewall (full rule set) | ModSecurity with the OWASP Core Rule Set |
 | Network segmentation | Four VLANs with a DMZ |
 | Encrypted campus-to-cloud link | IPsec site-to-site VPN, TLS 1.3 |
 | Central log monitoring | Wazuh SIEM |

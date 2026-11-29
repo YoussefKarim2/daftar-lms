@@ -30,9 +30,13 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "accounts.middleware.SecurityHeadersMiddleware",
+    "accounts.middleware.WafMiddleware",
     "accounts.middleware.RateLimitMiddleware",
     "accounts.middleware.MfaGateMiddleware",
 ]
+
+# Turn off only to test the layers behind the WAF on their own.
+WAF_ENABLED = True
 
 ROOT_URLCONF = "config.urls"
 

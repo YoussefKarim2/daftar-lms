@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Request blocked | Daftar LMS{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card blocked">
+    <h1>Request blocked</h1>
+    <p>The web application firewall stopped this request because it matched the rule <b>{{ rule }}</b>.</p>
+    <p class="muted">The attempt has been written to the audit log. If you typed something ordinary and still see this, contact the site administrator.</p>
+    <a class="btn btn-secondary" href="{% url 'dashboard' %}">Back to the dashboard</a>
+  </div>
+</div>
+{% endblock %}
