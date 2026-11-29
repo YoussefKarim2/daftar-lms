@@ -1,7 +1,7 @@
 from django.test import TestCase
 
 from accounts.models import User
-from lms.models import Announcement, Course, Enrolment, Grade
+from lms.models import Course, Enrolment, Grade
 
 PASSWORD = "Daftar-Test-2026!"
 
