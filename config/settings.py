@@ -6,6 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-key-change-in-production")
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+FIELD_ENCRYPTION_KEY = os.environ.get("DJANGO_FIELD_KEY", "r90jqBmHSyTr2OSyd_Shkl53OemqGjpQBbIb2oZztjg=")
 
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
 

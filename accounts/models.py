@@ -1,6 +1,8 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from .fields import EncryptedTextField
+
 
 class User(AbstractUser):
     STUDENT = "student"
@@ -14,7 +16,7 @@ class User(AbstractUser):
 
     role = models.CharField(max_length=20, choices=ROLES, default=STUDENT)
     university_id = models.CharField(max_length=20, unique=True)
-    national_id = models.CharField(max_length=14, blank=True)
+    national_id = EncryptedTextField(blank=True)
     mfa_enabled = models.BooleanField(default=False)
     mfa_secret = models.CharField(max_length=32, blank=True)
 

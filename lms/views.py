@@ -4,11 +4,12 @@ import bleach
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from accounts.models import User
-from accounts.permissions import admin_required, staff_required
+from accounts.permissions import admin_required, role_required, staff_required
 
 from .audit import record
 from .forms import (
@@ -28,6 +29,7 @@ from .models import (
     Course,
     Enrolment,
     Grade,
+    Material,
     Quiz,
     QuizAttempt,
 )
@@ -39,6 +41,10 @@ ALLOWED_ATTRS = {"a": ["href", "title"]}
 
 def teaches(user, course):
     return user.role == User.ADMIN or course.instructor_id == user.id
+
+
+def can_view_course(user, course):
+    return teaches(user, course) or course.enrolments.filter(student=user).exists()
 
 
 @login_required
@@ -86,10 +92,29 @@ def course_create(request):
 def course_detail(request, course_id):
     course = get_object_or_404(Course, pk=course_id)
     enrolled = course.enrolments.filter(student=request.user).exists()
-    return render(request, "lms/course_detail.html", {"course": course, "enrolled": enrolled})
+    return render(
+        request,
+        "lms/course_detail.html",
+        {
+            "course": course,
+            "enrolled": enrolled,
+            "can_view": can_view_course(request.user, course),
+            "is_teacher": teaches(request.user, course),
+        },
+    )
 
 
 @login_required
+def material_download(request, material_id):
+    material = get_object_or_404(Material, pk=material_id)
+    if not can_view_course(request.user, material.course):
+        raise PermissionDenied("Enrol in the course to download its materials.")
+    record(request, "material_download", f"{material.course.code}: {material.title}")
+    return FileResponse(material.file.open("rb"), as_attachment=True)
+
+
+@login_required
+@role_required(User.STUDENT)
 def enrol(request, course_id):
     course = get_object_or_404(Course, pk=course_id)
     if request.method == "POST":
@@ -259,6 +284,8 @@ def my_attendance(request):
 @login_required
 def quiz_list(request, course_id):
     course = get_object_or_404(Course, pk=course_id)
+    if not can_view_course(request.user, course):
+        raise PermissionDenied("Enrol in the course to see its quizzes.")
     quizzes = course.quizzes.all()
     taken = set(
         QuizAttempt.objects.filter(student=request.user, quiz__course=course).values_list(

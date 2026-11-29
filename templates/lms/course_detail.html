@@ -11,8 +11,8 @@
   {% if user.role == "student" and not enrolled %}
   <form method="post" action="{% url 'enrol' course.id %}">{% csrf_token %}<button type="submit" class="btn btn-primary">Enrol in this course</button></form>
   {% endif %}
-  <a class="btn btn-secondary" href="{% url 'quiz_list' course.id %}">Quizzes</a>
-  {% if user.role != "student" %}
+  {% if can_view %}<a class="btn btn-secondary" href="{% url 'quiz_list' course.id %}">Quizzes</a>{% endif %}
+  {% if is_teacher %}
   <a class="btn btn-secondary" href="{% url 'attendance_sessions' course.id %}">Attendance</a>
   <a class="btn btn-secondary" href="{% url 'gradebook' course.id %}">Gradebook</a>
   <a class="btn btn-secondary" href="{% url 'announcement_new' course.id %}">New announcement</a>
@@ -20,6 +20,7 @@
   {% endif %}
 </div>
 
+{% if can_view %}
 <div class="two-col">
   <section>
     <h2 class="section-title">Announcements</h2>
@@ -37,11 +38,14 @@
     <h2 class="section-title">Materials</h2>
     <div class="card list-card">
       {% for item in course.materials.all %}
-      <a class="list-row" href="{{ item.file.url }}"><span>{{ item.title }}</span><span class="muted">{{ item.uploaded_at|date:"j M" }}</span></a>
+      <a class="list-row" href="{% url 'material_download' item.id %}"><span>{{ item.title }}</span><span class="muted">{{ item.uploaded_at|date:"j M" }}</span></a>
       {% empty %}
       <p class="muted">No materials uploaded.</p>
       {% endfor %}
     </div>
   </aside>
 </div>
+{% else %}
+<div class="empty">Enrol in this course to see its announcements, materials and deadlines.</div>
+{% endif %}
 {% endblock %}

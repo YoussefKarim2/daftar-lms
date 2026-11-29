@@ -12,6 +12,7 @@ urlpatterns = [
     path("courses/<int:course_id>/enrol/", views.enrol, name="enrol"),
     path("courses/<int:course_id>/announcements/new/", views.announcement_new, name="announcement_new"),
     path("courses/<int:course_id>/materials/new/", views.material_new, name="material_new"),
+    path("materials/<int:material_id>/download/", views.material_download, name="material_download"),
     path("courses/<int:course_id>/gradebook/", views.gradebook, name="gradebook"),
     path("courses/<int:course_id>/gradebook/<int:student_id>/", views.grade_edit, name="grade_edit"),
     path("grades/", views.my_grades, name="my_grades"),

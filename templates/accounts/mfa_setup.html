@@ -17,7 +17,7 @@
       <li>Scan the code below, or type the key in by hand.</li>
       <li>Enter the 6-digit code the app shows.</li>
     </ol>
-    <div class="qr">{{ qr }}</div>
+    <div class="qr"><img src="{{ qr }}" alt="QR code for your authenticator app"></div>
     <p class="center">Key: <code>{{ secret }}</code></p>
     <form method="post" class="form">
       {% csrf_token %}

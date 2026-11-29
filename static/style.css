@@ -233,7 +233,7 @@ body.public .page { display: flex; align-items: center; }
 .steps { padding-left: 1.2rem; color: var(--ink); font-size: 0.92rem; }
 .steps li { margin-bottom: 0.3rem; }
 .qr { width: 190px; height: 190px; margin: 1rem auto 0.5rem; padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
-.qr svg { width: 100%; height: 100%; display: block; }
+.qr img { width: 100%; height: 100%; display: block; }
 .btn-link { background: none; border: 0; color: var(--muted); font-weight: 500; text-decoration: underline; margin-top: 0.75rem; }
 .btn-link:hover { background: none; color: var(--ink); }
 

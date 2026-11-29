@@ -2,12 +2,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
-from django.utils.safestring import mark_safe
-
 from lms.audit import record
 
 from . import mfa
 from .forms import RegisterForm, RoleForm
+from .permissions import admin_required
 from .models import User
 
 
@@ -42,22 +41,30 @@ def register_verify(request):
     return render(
         request,
         "accounts/register_verify.html",
-        {"secret": user.mfa_secret, "qr": mark_safe(mfa.qr_svg(user))},
+        {"secret": user.mfa_secret, "qr": mfa.qr_data_uri(user)},
     )
 
 
 @login_required
+@admin_required
 def user_list(request):
     users = User.objects.order_by("university_id")
     return render(request, "accounts/user_list.html", {"users": users})
 
 
 @login_required
+@admin_required
 def user_edit(request, user_id):
     account = get_object_or_404(User, pk=user_id)
+    old_role, old_active = account.role, account.is_active
     form = RoleForm(request.POST or None, instance=account)
     if request.method == "POST" and form.is_valid():
         form.save()
+        record(
+            request,
+            "user_change",
+            f"{account.username}: role {old_role} -> {account.role}, active {old_active} -> {account.is_active}",
+        )
         messages.success(request, f"{account.username} updated.")
         return redirect("user_list")
     return render(request, "accounts/user_edit.html", {"form": form, "account": account})

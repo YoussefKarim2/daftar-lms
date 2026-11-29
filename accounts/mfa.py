@@ -1,3 +1,5 @@
+import base64
+
 import pyotp
 import qrcode
 import qrcode.image.svg
@@ -13,9 +15,9 @@ def provisioning_uri(user):
     )
 
 
-def qr_svg(user):
+def qr_data_uri(user):
     image = qrcode.make(provisioning_uri(user), image_factory=qrcode.image.svg.SvgPathImage)
-    return image.to_string(encoding="unicode")
+    return "data:image/svg+xml;base64," + base64.b64encode(image.to_string()).decode()
 
 
 def verify(user, code):

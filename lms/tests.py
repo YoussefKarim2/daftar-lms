@@ -1,8 +1,12 @@
 from datetime import timedelta
 
 import pyotp
+from django.db import connection
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase, TestCase
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from accounts.models import User
@@ -10,9 +14,11 @@ from accounts.security_mw import RateLimitMiddleware
 from lms.models import (
     Announcement,
     AttendanceSession,
+    AuditEvent,
     Course,
     Enrolment,
     Grade,
+    Material,
     Notification,
     Question,
     Quiz,
@@ -285,3 +291,92 @@ class RateLimitTests(SimpleTestCase):
         factory = RequestFactory()
         codes = {limiter(factory.get("/courses/")).status_code for _ in range(40)}
         self.assertEqual(codes, {200})
+
+
+class EncryptionTests(TestCase):
+    def test_national_id_is_encrypted_at_rest(self):
+        user = User.objects.create_user(
+            "enc", password=PASSWORD, university_id="S50", national_id="30501011234567"
+        )
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT national_id FROM accounts_user WHERE id = %s", [user.id])
+            stored = cursor.fetchone()[0]
+        self.assertNotIn("30501011234567", stored)
+        self.assertEqual(User.objects.get(pk=user.id).national_id, "30501011234567")
+
+    def test_same_id_encrypts_differently_each_time(self):
+        a = User.objects.create_user("a1", password=PASSWORD, university_id="S51", national_id="30501011234567")
+        b = User.objects.create_user("b1", password=PASSWORD, university_id="S52", national_id="30501011234567")
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT national_id FROM accounts_user WHERE id IN (%s, %s)", [a.id, b.id])
+            first, second = [row[0] for row in cursor.fetchall()]
+        self.assertNotEqual(first, second)
+
+
+class UserManagementTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_user("admin1", password=PASSWORD, role=User.ADMIN, university_id="A1")
+        cls.bart = User.objects.create_user("bart", password=PASSWORD, role=User.STUDENT, university_id="S1")
+
+    def test_student_cannot_open_user_list(self):
+        sign_in(self.client, "bart")
+        self.assertEqual(self.client.get("/accounts/users/").status_code, 403)
+
+    def test_student_cannot_promote_self_to_admin(self):
+        sign_in(self.client, "bart")
+        self.client.post(f"/accounts/users/{self.bart.id}/", {"role": User.ADMIN, "is_active": "on"})
+        self.bart.refresh_from_db()
+        self.assertEqual(self.bart.role, User.STUDENT)
+
+    def test_admin_role_change_is_audited(self):
+        sign_in(self.client, "admin1")
+        self.client.post(f"/accounts/users/{self.bart.id}/", {"role": User.INSTRUCTOR, "is_active": "on"})
+        self.assertTrue(AuditEvent.objects.filter(action="user_change", detail__contains="student -> instructor").exists())
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class CourseContentAccessTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.teacher = User.objects.create_user("skinner", password=PASSWORD, role=User.INSTRUCTOR, university_id="T1")
+        cls.bart = User.objects.create_user("bart", password=PASSWORD, role=User.STUDENT, university_id="S1")
+        cls.nelson = User.objects.create_user("nelson", password=PASSWORD, role=User.STUDENT, university_id="S2")
+        cls.course = Course.objects.create(code="KH6000", title="Security", instructor=cls.teacher)
+        Enrolment.objects.create(course=cls.course, student=cls.bart)
+        Announcement.objects.create(course=cls.course, author=cls.teacher, title="Exam room", body="Room 4B")
+        cls.material = Material.objects.create(
+            course=cls.course, title="Slides", uploaded_by=cls.teacher,
+            file=SimpleUploadedFile("slides.txt", b"lecture notes"),
+        )
+
+    def test_unenrolled_student_cannot_read_announcements(self):
+        sign_in(self.client, "nelson")
+        self.assertNotContains(self.client.get(f"/courses/{self.course.id}/"), "Room 4B")
+
+    def test_enrolled_student_reads_announcements(self):
+        sign_in(self.client, "bart")
+        self.assertContains(self.client.get(f"/courses/{self.course.id}/"), "Room 4B")
+
+    def test_unenrolled_student_cannot_download_material(self):
+        sign_in(self.client, "nelson")
+        self.assertEqual(self.client.get(f"/materials/{self.material.id}/download/").status_code, 403)
+
+    def test_enrolled_student_downloads_material(self):
+        sign_in(self.client, "bart")
+        response = self.client.get(f"/materials/{self.material.id}/download/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content), b"lecture notes")
+
+    def test_media_folder_is_not_public(self):
+        sign_in(self.client, "nelson")
+        self.assertEqual(self.client.get("/media/" + self.material.file.name).status_code, 404)
+
+    def test_unenrolled_student_cannot_list_quizzes(self):
+        sign_in(self.client, "nelson")
+        self.assertEqual(self.client.get(f"/courses/{self.course.id}/quizzes/").status_code, 403)
+
+    def test_teacher_cannot_enrol_as_student(self):
+        sign_in(self.client, "skinner")
+        self.client.post(f"/courses/{self.course.id}/enrol/")
+        self.assertFalse(Enrolment.objects.filter(student=self.teacher).exists())
