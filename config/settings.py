@@ -28,6 +28,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "config.middleware.SecurityHeadersMiddleware",
+    "accounts.security_mw.RateLimitMiddleware",
+    "accounts.security_mw.MfaGateMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

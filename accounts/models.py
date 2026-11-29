@@ -15,6 +15,11 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=ROLES, default=STUDENT)
     university_id = models.CharField(max_length=20, unique=True)
     national_id = models.CharField(max_length=14, blank=True)
+    mfa_enabled = models.BooleanField(default=False)
+    mfa_secret = models.CharField(max_length=32, blank=True)
+
+    def staff_member(self):
+        return self.role in (self.INSTRUCTOR, self.ADMIN)
 
     def __str__(self):
         return f"{self.get_full_name() or self.username} ({self.university_id})"

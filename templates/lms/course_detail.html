@@ -12,6 +12,10 @@
   <a class="button" href="{% url 'announcement_new' course.id %}">New announcement</a>
   <a class="button" href="{% url 'material_new' course.id %}">Upload material</a>
   <a class="button" href="{% url 'gradebook' course.id %}">Gradebook</a>
+  <a class="button" href="{% url 'attendance_sessions' course.id %}">Attendance</a>
+  {% endif %}
+  <a class="button" href="{% url 'quiz_list' course.id %}">Quizzes</a>
+  {% if user.role != "student" %}
   {% endif %}
 </div>
 

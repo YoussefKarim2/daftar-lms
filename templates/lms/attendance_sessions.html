@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Attendance | {{ course.code }}{% endblock %}
+{% block content %}
+<h1>Attendance: {{ course.code }}</h1>
+<div class="card">
+  <h2>New session</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Create and mark</button>
+  </form>
+</div>
+<h2>Past sessions</h2>
+<table>
+  <tr><th>Date</th><th>Title</th><th></th></tr>
+  {% for session in course.sessions.all %}
+  <tr>
+    <td>{{ session.held_on|date:"j M Y" }}</td>
+    <td>{{ session.title }}</td>
+    <td><a href="{% url 'attendance_mark' session.id %}">Edit marks</a></td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="3" class="muted">No sessions yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

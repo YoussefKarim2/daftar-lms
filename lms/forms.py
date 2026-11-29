@@ -36,3 +36,25 @@ class GradeForm(forms.ModelForm):
         if not 0 <= score <= 100:
             raise forms.ValidationError("Score must be between 0 and 100.")
         return score
+
+
+from .models import AttendanceSession, Question, Quiz
+
+
+class AttendanceSessionForm(forms.ModelForm):
+    class Meta:
+        model = AttendanceSession
+        fields = ["title", "held_on"]
+        widgets = {"held_on": forms.DateInput(attrs={"type": "date"})}
+
+
+class QuizForm(forms.ModelForm):
+    class Meta:
+        model = Quiz
+        fields = ["title", "is_open"]
+
+
+class QuestionForm(forms.ModelForm):
+    class Meta:
+        model = Question
+        fields = ["text", "option_a", "option_b", "option_c", "option_d", "correct"]

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Mark attendance{% endblock %}
+{% block content %}
+<h1>{{ session.course.code }}: {{ session.title }}</h1>
+<p class="muted">{{ session.held_on|date:"j M Y" }}</p>
+<form method="post">
+  {% csrf_token %}
+  <table>
+    <tr><th>Student</th><th>Present</th><th>Absent</th><th>Late</th></tr>
+    {% for student, status in rows %}
+    <tr>
+      <td>{{ student.get_full_name }} ({{ student.university_id }})</td>
+      <td><input type="radio" name="status_{{ student.id }}" value="present" {% if status == "present" %}checked{% endif %}></td>
+      <td><input type="radio" name="status_{{ student.id }}" value="absent" {% if status == "absent" %}checked{% endif %}></td>
+      <td><input type="radio" name="status_{{ student.id }}" value="late" {% if status == "late" %}checked{% endif %}></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">No students enrolled.</td></tr>
+    {% endfor %}
+  </table>
+  <p><button type="submit">Save attendance</button></p>
+</form>
+{% endblock %}

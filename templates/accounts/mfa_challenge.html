@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Two-step login{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Enter your code</h1>
+  <p>Open your authenticator app and enter the current 6-digit code for Daftar LMS.</p>
+  <form method="post">
+    {% csrf_token %}
+    <label for="code">6-digit code</label>
+    <input type="text" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus>
+    <button type="submit">Verify</button>
+  </form>
+</div>
+{% endblock %}

@@ -152,3 +152,138 @@ def student_search(request):
 def audit_log(request):
     events = AuditEvent.objects.select_related("actor")[:200]
     return render(request, "lms/audit_log.html", {"events": events})
+
+
+from .forms import AttendanceSessionForm, QuestionForm, QuizForm
+from .models import (
+    AttendanceRecord,
+    AttendanceSession,
+    Question,
+    Quiz,
+    QuizAttempt,
+)
+
+
+@login_required
+@staff_required
+def attendance_sessions(request, course_id):
+    course = get_object_or_404(Course, pk=course_id)
+    if not teaches(request.user, course):
+        raise PermissionDenied("You do not teach this course.")
+    form = AttendanceSessionForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        session = form.save(commit=False)
+        session.course = course
+        session.created_by = request.user
+        session.save()
+        record(request, "attendance_session", f"{course.code}: {session.title}")
+        return redirect("attendance_mark", session_id=session.id)
+    return render(request, "lms/attendance_sessions.html", {"course": course, "form": form})
+
+
+@login_required
+@staff_required
+def attendance_mark(request, session_id):
+    session = get_object_or_404(AttendanceSession, pk=session_id)
+    if not teaches(request.user, session.course):
+        raise PermissionDenied("You do not teach this course.")
+    students = [e.student for e in session.course.enrolments.select_related("student")]
+    if request.method == "POST":
+        for student in students:
+            status = request.POST.get(f"status_{student.id}", AttendanceRecord.PRESENT)
+            if status not in dict(AttendanceRecord.STATUS):
+                status = AttendanceRecord.PRESENT
+            AttendanceRecord.objects.update_or_create(
+                session=session, student=student, defaults={"status": status}
+            )
+        record(request, "attendance_mark", f"{session.course.code}: {session.title}")
+        messages.success(request, "Attendance saved.")
+        return redirect("attendance_sessions", course_id=session.course.id)
+    marked = {r.student_id: r.status for r in session.records.all()}
+    rows = [(s, marked.get(s.id, AttendanceRecord.PRESENT)) for s in students]
+    return render(request, "lms/attendance_mark.html", {"session": session, "rows": rows})
+
+
+@login_required
+def my_attendance(request):
+    records = (
+        AttendanceRecord.objects.filter(student=request.user)
+        .select_related("session", "session__course")
+        .order_by("-session__held_on")
+    )
+    return render(request, "lms/my_attendance.html", {"records": records})
+
+
+@login_required
+def quiz_list(request, course_id):
+    course = get_object_or_404(Course, pk=course_id)
+    quizzes = course.quizzes.all()
+    taken = set(
+        QuizAttempt.objects.filter(student=request.user, quiz__course=course).values_list(
+            "quiz_id", flat=True
+        )
+    )
+    return render(request, "lms/quiz_list.html", {"course": course, "quizzes": quizzes, "taken": taken})
+
+
+@login_required
+@staff_required
+def quiz_create(request, course_id):
+    course = get_object_or_404(Course, pk=course_id)
+    if not teaches(request.user, course):
+        raise PermissionDenied("You do not teach this course.")
+    form = QuizForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        quiz = form.save(commit=False)
+        quiz.course = course
+        quiz.created_by = request.user
+        quiz.save()
+        return redirect("question_add", quiz_id=quiz.id)
+    return render(request, "lms/form.html", {"form": form, "title": f"New quiz for {course.code}"})
+
+
+@login_required
+@staff_required
+def question_add(request, quiz_id):
+    quiz = get_object_or_404(Quiz, pk=quiz_id)
+    if not teaches(request.user, quiz.course):
+        raise PermissionDenied("You do not teach this course.")
+    form = QuestionForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        question = form.save(commit=False)
+        question.quiz = quiz
+        question.save()
+        messages.success(request, "Question added. Add another or go back to the course.")
+        return redirect("question_add", quiz_id=quiz.id)
+    return render(request, "lms/question_add.html", {"quiz": quiz, "form": form})
+
+
+@login_required
+def quiz_take(request, quiz_id):
+    quiz = get_object_or_404(Quiz, pk=quiz_id)
+    if request.user.role != User.STUDENT:
+        raise PermissionDenied("Only students take quizzes.")
+    if not quiz.course.enrolments.filter(student=request.user).exists():
+        raise PermissionDenied("Enrol in the course first.")
+    if QuizAttempt.objects.filter(quiz=quiz, student=request.user).exists():
+        messages.error(request, "You have already taken this quiz.")
+        return redirect("quiz_list", course_id=quiz.course.id)
+    questions = list(quiz.questions.all())
+    if request.method == "POST" and quiz.is_open:
+        score = sum(1 for q in questions if request.POST.get(f"q_{q.id}") == q.correct)
+        QuizAttempt.objects.create(
+            quiz=quiz, student=request.user, score=score, total=len(questions)
+        )
+        record(request, "quiz_attempt", f"{quiz.title}: {score}/{len(questions)}")
+        return render(request, "lms/quiz_done.html", {"quiz": quiz, "score": score, "total": len(questions)})
+    return render(request, "lms/quiz_take.html", {"quiz": quiz, "questions": questions})
+
+
+@login_required
+@staff_required
+def quiz_results(request, quiz_id):
+    quiz = get_object_or_404(Quiz, pk=quiz_id)
+    if not teaches(request.user, quiz.course):
+        raise PermissionDenied("You do not teach this course.")
+    attempts = quiz.attempts.select_related("student").order_by("-score")
+    return render(request, "lms/quiz_results.html", {"quiz": quiz, "attempts": attempts})

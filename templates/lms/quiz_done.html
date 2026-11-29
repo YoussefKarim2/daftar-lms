@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Quiz result{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{{ quiz.title }}</h1>
+  <p>You scored <strong>{{ score }} / {{ total }}</strong>.</p>
+  <a class="button" href="{% url 'quiz_list' quiz.course.id %}">Back to quizzes</a>
+</div>
+{% endblock %}

@@ -12,10 +12,11 @@
   {% if user.is_authenticated %}
   <nav>
     <a href="{% url 'course_list' %}">Courses</a>
-    {% if user.role == "student" %}<a href="{% url 'my_grades' %}">My grades</a>{% endif %}
+    {% if user.role == "student" %}<a href="{% url 'my_grades' %}">My grades</a> <a href="{% url 'my_attendance' %}">My attendance</a>{% endif %}
     {% if user.role != "student" %}<a href="{% url 'student_search' %}">Find student</a>{% endif %}
     {% if user.role == "admin" %}<a href="{% url 'user_list' %}">Users</a> <a href="{% url 'audit_log' %}">Audit log</a>{% endif %}
   </nav>
+  <a href="{% url 'mfa_setup' %}">{% if user.mfa_enabled %}Two-step: on{% else %}Set up 2-step{% endif %}</a>
   <form class="logout" method="post" action="{% url 'logout' %}">
     {% csrf_token %}
     <span>{{ user.username }} ({{ user.get_role_display }})</span>

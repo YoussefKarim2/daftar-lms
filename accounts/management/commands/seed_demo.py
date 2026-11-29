@@ -1,7 +1,10 @@
 from django.core.management.base import BaseCommand
 
 from accounts.models import User
-from lms.models import Announcement, Course, Enrolment, Grade
+from lms.models import (
+    Announcement, AttendanceRecord, AttendanceSession,
+    Course, Enrolment, Grade, Question, Quiz,
+)
 
 PASSWORD = "Daftar-Demo-2026!"
 
@@ -62,4 +65,28 @@ class Command(BaseCommand):
             course=security, student=users["lisa"],
             defaults={"score": 91, "feedback": "Excellent risk analysis.", "graded_by": users["skinner"]},
         )
+
+        quiz, made = Quiz.objects.get_or_create(
+            course=security, title="Week 1: security basics",
+            defaults={"created_by": users["skinner"]},
+        )
+        if made:
+            Question.objects.create(
+                quiz=quiz, text="Which property does hashing a password protect?",
+                option_a="Confidentiality of the stored password", option_b="Network speed",
+                option_c="Screen brightness", option_d="File size", correct="a",
+            )
+            Question.objects.create(
+                quiz=quiz, text="What does a WAF mainly filter?",
+                option_a="Electricity", option_b="Malicious web requests",
+                option_c="Email spam", option_d="Printer jobs", correct="b",
+            )
+
+        session, made = AttendanceSession.objects.get_or_create(
+            course=security, title="Lecture 1",
+            defaults={"held_on": "2026-10-06", "created_by": users["skinner"]},
+        )
+        if made:
+            AttendanceRecord.objects.create(session=session, student=users["bart"], status="present")
+            AttendanceRecord.objects.create(session=session, student=users["lisa"], status="late")
         self.stdout.write(f"Demo data loaded. Password for every demo account: {PASSWORD}")
