@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ course.code }} | Daftar LMS{% endblock %}
 {% block content %}
-<div class="course-hero">
+<div class="course-hero {{ course.tone }}">
   <p class="eyebrow">{{ course.code }}</p>
   <h1>{{ course.title }}</h1>
-  <p>Instructor: {{ course.instructor.get_full_name }}</p>
+  <p>Taught by {{ course.instructor.get_full_name }}</p>
 </div>
 
 {% if can_view %}{% include "lms/course_tabs.html" %}{% endif %}
@@ -36,12 +36,23 @@
     {% endfor %}
   </section>
   <aside>
+    <h2 class="section-title">Assignments</h2>
+    <div class="card list-card">
+      {% for item in course.assignments.all %}
+      <a class="deadline" href="{% url 'assignment_detail' item.id %}">
+        <span class="deadline-date"><b>{{ item.due_at|date:"j" }}</b>{{ item.due_at|date:"M" }}</span>
+        <span class="deadline-body"><span class="deadline-title">{{ item.title }}</span><span class="muted">Out of {{ item.max_score }}{% if item.past_due %}, closed{% endif %}</span></span>
+      </a>
+      {% empty %}
+      <p class="muted pad">No assignments set.</p>
+      {% endfor %}
+    </div>
     <h2 class="section-title">Materials</h2>
     <div class="card list-card">
       {% for item in course.materials.all %}
       <a class="list-row" href="{% url 'material_download' item.id %}"><span>{{ item.title }}</span><span class="muted">{{ item.uploaded_at|date:"j M" }}</span></a>
       {% empty %}
-      <p class="muted">No materials uploaded.</p>
+      <p class="muted pad">No materials uploaded.</p>
       {% endfor %}
     </div>
   </aside>

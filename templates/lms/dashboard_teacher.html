@@ -2,7 +2,7 @@
 {% block content %}
 <div class="pagehead">
   <div>
-    <p class="eyebrow">{{ user.get_role_display }} dashboard</p>
+    <p class="eyebrow">{% if user.role == "admin" %}Administrator{% else %}Teacher{% endif %} dashboard</p>
     <h1>Welcome back, {{ user.first_name|default:user.username }}</h1>
   </div>
   <div class="toolbar">
@@ -23,9 +23,11 @@
     <h2 class="section-title">My courses</h2>
     {% for course in courses %}
     <div class="card teach-card">
+      <span class="cover {{ course.tone }}"><span class="course-code">{{ course.code }}</span></span>
+      <div class="teach-main">
       <div class="teach-head">
-        <a href="{% url 'course_detail' course.id %}"><span class="course-code">{{ course.code }}</span> <span class="course-title">{{ course.title }}</span></a>
-        <span class="muted">{{ course.students }} student{{ course.students|pluralize }} &middot; {{ course.tasks }} assignment{{ course.tasks|pluralize }}</span>
+        <a href="{% url 'course_detail' course.id %}"><span class="course-title">{{ course.title }}</span></a>
+        <span class="muted">{{ course.students }} student{{ course.students|pluralize }}, {{ course.tasks }} assignment{{ course.tasks|pluralize }}</span>
       </div>
       <div class="teach-links">
         <a href="{% url 'participants' course.id %}">Participants</a>
@@ -34,6 +36,7 @@
         <a href="{% url 'attendance_sessions' course.id %}">Attendance</a>
         <a href="{% url 'gradebook' course.id %}">Gradebook</a>
         <a href="{% url 'course_report' course.id %}">Report</a>
+      </div>
       </div>
     </div>
     {% empty %}

@@ -5,9 +5,10 @@
   <div>
     <p class="eyebrow"><a href="{% url 'assignment_list' assignment.course.id %}">{{ assignment.course.code }} assignments</a></p>
     <h1>{{ assignment.title }}</h1>
-    <p class="muted">Due {{ assignment.due_at|date:"l j M Y, H:i" }} &middot; marked out of {{ assignment.max_score }}</p>
+    <p class="muted">Due {{ assignment.due_at|date:"l j M Y, H:i" }}, marked out of {{ assignment.max_score }}{% if assignment.past_due %} <span class="tag">Closed</span>{% endif %}</p>
   </div>
 </div>
+{% include "lms/course_tabs.html" with course=assignment.course %}
 {% if assignment.instructions %}<div class="card"><p>{{ assignment.instructions|linebreaksbr }}</p></div>{% endif %}
 
 {% if is_teacher %}

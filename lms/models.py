@@ -13,6 +13,10 @@ class Course(models.Model):
     def __str__(self):
         return f"{self.code} {self.title}"
 
+    def tone(self):
+        # Picks one of six banner colours in style.css, so each course keeps its colour.
+        return f"tone-{self.id % 6}"
+
 
 class Enrolment(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="enrolments")

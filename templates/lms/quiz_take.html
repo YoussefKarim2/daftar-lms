@@ -1,20 +1,21 @@
 {% extends "base.html" %}
 {% block title %}{{ quiz.title }}{% endblock %}
 {% block content %}
-<h1>{{ quiz.title }}</h1>
+<div class="pagehead"><div><p class="eyebrow">{{ quiz.course.code }} quiz</p><h1>{{ quiz.title }}</h1><p class="muted">{{ questions|length }} question{{ questions|length|pluralize }}. You get one attempt{% if quiz.due_at %}, closes {{ quiz.due_at|date:"j M, H:i" }}{% endif %}.</p></div></div>
 <form method="post">
   {% csrf_token %}
   {% for question in questions %}
-  <div class="card">
-    <p><strong>{{ forloop.counter }}. {{ question.text }}</strong></p>
-    <label><input type="radio" name="q_{{ question.id }}" value="a" required> {{ question.option_a }}</label><br>
-    <label><input type="radio" name="q_{{ question.id }}" value="b"> {{ question.option_b }}</label><br>
-    {% if question.option_c %}<label><input type="radio" name="q_{{ question.id }}" value="c"> {{ question.option_c }}</label><br>{% endif %}
-    {% if question.option_d %}<label><input type="radio" name="q_{{ question.id }}" value="d"> {{ question.option_d }}</label>{% endif %}
-  </div>
+  <fieldset class="card question">
+    <legend>Question {{ forloop.counter }}</legend>
+    <p class="question-text">{{ question.text }}</p>
+    <label class="option"><input type="radio" name="q_{{ question.id }}" value="a" required> {{ question.option_a }}</label>
+    <label class="option"><input type="radio" name="q_{{ question.id }}" value="b"> {{ question.option_b }}</label>
+    {% if question.option_c %}<label class="option"><input type="radio" name="q_{{ question.id }}" value="c"> {{ question.option_c }}</label>{% endif %}
+    {% if question.option_d %}<label class="option"><input type="radio" name="q_{{ question.id }}" value="d"> {{ question.option_d }}</label>{% endif %}
+  </fieldset>
   {% empty %}
   <p class="muted">This quiz has no questions yet.</p>
   {% endfor %}
-  {% if questions %}<button type="submit">Submit answers</button>{% endif %}
+  {% if questions %}<button type="submit" class="btn btn-primary">Submit answers</button>{% endif %}
 </form>
 {% endblock %}

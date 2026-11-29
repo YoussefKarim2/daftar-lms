@@ -3,7 +3,7 @@ from datetime import timedelta
 import bleach
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -27,7 +27,11 @@ ALLOWED_ATTRS = {"a": ["href", "title"]}
 def dashboard(request):
     user = request.user
     if user.role == User.STUDENT:
-        courses = Course.objects.filter(enrolments__student=user)
+        # tasks and done drive the progress bar on each course card.
+        courses = Course.objects.filter(enrolments__student=user).annotate(
+            tasks=Count("assignments", distinct=True),
+            done=Count("assignments__submissions", filter=Q(assignments__submissions__student=user), distinct=True),
+        )
     elif user.role == User.INSTRUCTOR:
         courses = user.courses_taught.all()
     else:
@@ -55,7 +59,8 @@ def dashboard(request):
 
 @login_required
 def course_list(request):
-    return render(request, "lms/course_list.html", {"courses": Course.objects.order_by("code")})
+    courses = Course.objects.select_related("instructor").annotate(students=Count("enrolments")).order_by("code")
+    return render(request, "lms/course_list.html", {"courses": courses})
 
 
 @login_required

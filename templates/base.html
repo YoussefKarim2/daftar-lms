@@ -6,49 +6,80 @@
   <title>{% block title %}Daftar LMS{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'style.css' %}">
 </head>
-<body class="{% if user.is_authenticated %}app{% else %}public{% endif %}">
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="{% url 'dashboard' %}">
-      <span class="brand-mark">D</span>
-      <span class="brand-text">Daftar <small>Simpsons University</small></span>
-    </a>
-    {% if user.is_authenticated %}
-    <nav class="mainnav">
-      <a href="{% url 'dashboard' %}">Dashboard</a>
-      <a href="{% url 'course_list' %}">Courses</a>
-      {% if user.role == "student" %}
-      <a href="{% url 'my_grades' %}">Grades</a>
-      <a href="{% url 'my_attendance' %}">Attendance</a>
-      {% else %}
-      <a href="{% url 'student_search' %}">Students</a>
-      {% endif %}
-      {% if user.role == "admin" %}
-      <a href="{% url 'user_list' %}">Users</a>
-      <a href="{% url 'audit_log' %}">Audit log</a>
-      {% endif %}
-    </nav>
-    <div class="usermenu">
-      <a class="bell" href="{% url 'notifications' %}" aria-label="Notifications">
-        Notifications{% if unread_count %}<span class="badge">{{ unread_count }}</span>{% endif %}
-      </a>
-      <a class="pill {% if user.mfa_enabled %}pill-ok{% else %}pill-warn{% endif %}" href="{% url 'mfa_setup' %}">
-        {% if user.mfa_enabled %}2-step on{% else %}Set up 2-step{% endif %}
-      </a>
-      <span class="avatar">{{ user.first_name|default:user.username|first|upper }}</span>
-      <span class="who">{{ user.get_full_name|default:user.username }}<small>{{ user.get_role_display }}</small></span>
-      <form method="post" action="{% url 'logout' %}">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-ghost">Log out</button>
-      </form>
-    </div>
+<body class="{% if user.is_authenticated and request.session.mfa_passed %}app{% else %}public{% endif %}">
+{% if user.is_authenticated and request.session.mfa_passed %}
+<input type="checkbox" id="navtoggle" class="navtoggle" aria-label="Show menu">
+<aside class="sidebar">
+  <a class="brand" href="{% url 'dashboard' %}">
+    <span class="brand-mark">D</span>
+    <span class="brand-text">Daftar<small>Simpsons University</small></span>
+  </a>
+
+  <nav class="sidenav">
+    <a href="{% url 'dashboard' %}">
+      <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Dashboard</a>
+    <a href="{% url 'course_list' %}">
+      <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16M8 7h7"/></svg>{% if user.role == "student" %}Course catalogue{% else %}All courses{% endif %}</a>
+    <a href="{% url 'notifications' %}">
+      <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>Notifications{% if unread_count %}<span class="badge">{{ unread_count }}</span>{% endif %}</a>
+
+    {% if user.role == "student" %}
+    <p class="sidenav-label">My study</p>
+    <a href="{% url 'my_grades' %}">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Grades</a>
+    <a href="{% url 'my_attendance' %}">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5M8 15l2 2 4-4"/></svg>Attendance</a>
+    {% else %}
+    <p class="sidenav-label">Teaching</p>
+    <a href="{% url 'course_create' %}">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New course</a>
+    <a href="{% url 'student_search' %}">
+      <svg viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM21 21l-5-5"/></svg>Find a student</a>
     {% endif %}
+
+    {% if user.role == "admin" %}
+    <p class="sidenav-label">Site administration</p>
+    <a href="{% url 'user_list' %}">
+      <svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg>Users</a>
+    <a href="{% url 'audit_log' %}">
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Audit log</a>
+    {% endif %}
+  </nav>
+
+  <div class="sidecard">
+    <span class="avatar">{{ user.first_name|default:user.username|first|upper }}</span>
+    <span class="who">{{ user.get_full_name|default:user.username }}<small>{{ user.get_role_display }}</small></span>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="iconbtn" aria-label="Log out" title="Log out">
+        <svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>
+      </button>
+    </form>
   </div>
-</header>
-<main class="page">
-  {% for message in messages %}<p class="flash {{ message.tags }}">{{ message }}</p>{% endfor %}
-  {% block content %}{% endblock %}
-</main>
-<footer class="footer">Daftar LMS &middot; Simpsons University &middot; KH6000CMD coursework build</footer>
+</aside>
+
+<div class="shell">
+  <header class="topbar">
+    <label for="navtoggle" class="menubtn" aria-label="Menu">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </label>
+    <span class="topbar-title">{% block heading %}{% now "l j F Y" %}{% endblock %}</span>
+    <a class="pill {% if user.mfa_enabled %}pill-ok{% else %}pill-warn{% endif %}" href="{% url 'mfa_setup' %}">
+      {% if user.mfa_enabled %}2-step login on{% else %}Set up 2-step login{% endif %}
+    </a>
+    <a class="bell" href="{% url 'notifications' %}" aria-label="Notifications">
+      <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>
+      {% if unread_count %}<span class="badge">{{ unread_count }}</span>{% endif %}
+    </a>
+  </header>
+{% endif %}
+  <main class="page">
+    {% for message in messages %}<p class="flash {{ message.tags }}">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+{% if user.is_authenticated and request.session.mfa_passed %}
+  <footer class="footer">Daftar LMS, Simpsons University</footer>
+</div>
+{% endif %}
 </body>
 </html>

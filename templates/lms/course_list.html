@@ -3,18 +3,15 @@
 {% block content %}
 <div class="pagehead">
   <div>
-    <p class="eyebrow">Catalogue</p>
+    <p class="eyebrow">Course catalogue</p>
     <h1>All courses</h1>
+    <p class="muted">Open a course to see its details{% if user.role == "student" %} and enrol{% endif %}.</p>
   </div>
   {% if user.role != "student" %}<a class="btn btn-primary" href="{% url 'course_create' %}">New course</a>{% endif %}
 </div>
 <div class="grid">
   {% for course in courses %}
-  <a class="course-card" href="{% url 'course_detail' course.id %}">
-    <span class="course-code">{{ course.code }}</span>
-    <span class="course-title">{{ course.title }}</span>
-    <span class="course-meta">{{ course.instructor.get_full_name }} &middot; {{ course.enrolments.count }} enrolled</span>
-  </a>
+  {% include "lms/course_card.html" %}
   {% empty %}
   <div class="empty">No courses in the catalogue yet.</div>
   {% endfor %}

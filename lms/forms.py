@@ -8,6 +8,13 @@ ALLOWED_UPLOAD_TYPES = {"application/pdf", "image/png", "image/jpeg", "text/plai
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
+class PlainLabels:
+    # Labels read "Title", not "Title:".
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("label_suffix", "")
+        super().__init__(*args, **kwargs)
+
+
 def check_upload(upload):
     if upload.size > MAX_UPLOAD_BYTES:
         raise forms.ValidationError("File must be 10 MB or smaller.")
@@ -19,7 +26,7 @@ def check_upload(upload):
 DUE_WIDGET = forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")
 
 
-class CourseForm(forms.ModelForm):
+class CourseForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Course
         fields = ["code", "title"]
@@ -31,7 +38,7 @@ class CourseForm(forms.ModelForm):
         return code
 
 
-class AnnouncementForm(forms.ModelForm):
+class AnnouncementForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Announcement
         fields = ["title", "body", "due_at"]
@@ -39,7 +46,7 @@ class AnnouncementForm(forms.ModelForm):
         labels = {"due_at": "Due date (optional)"}
 
 
-class MaterialForm(forms.ModelForm):
+class MaterialForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Material
         fields = ["title", "file"]
@@ -48,7 +55,7 @@ class MaterialForm(forms.ModelForm):
         return check_upload(self.cleaned_data["file"])
 
 
-class GradeForm(forms.ModelForm):
+class GradeForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Grade
         fields = ["score", "feedback"]
@@ -60,14 +67,14 @@ class GradeForm(forms.ModelForm):
         return score
 
 
-class AttendanceSessionForm(forms.ModelForm):
+class AttendanceSessionForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = AttendanceSession
         fields = ["title", "held_on"]
         widgets = {"held_on": forms.DateInput(attrs={"type": "date"})}
 
 
-class QuizForm(forms.ModelForm):
+class QuizForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Quiz
         fields = ["title", "is_open", "due_at"]
@@ -75,13 +82,13 @@ class QuizForm(forms.ModelForm):
         labels = {"due_at": "Closes at (optional)"}
 
 
-class QuestionForm(forms.ModelForm):
+class QuestionForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Question
         fields = ["text", "option_a", "option_b", "option_c", "option_d", "correct"]
 
 
-class AssignmentForm(forms.ModelForm):
+class AssignmentForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Assignment
         fields = ["title", "instructions", "due_at", "max_score"]
@@ -89,7 +96,7 @@ class AssignmentForm(forms.ModelForm):
         labels = {"due_at": "Due date", "max_score": "Marks out of"}
 
 
-class SubmissionForm(forms.ModelForm):
+class SubmissionForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Submission
         fields = ["file", "text"]
@@ -109,7 +116,7 @@ class SubmissionForm(forms.ModelForm):
         return data
 
 
-class SubmissionGradeForm(forms.ModelForm):
+class SubmissionGradeForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Submission
         fields = ["score", "feedback"]
@@ -122,5 +129,5 @@ class SubmissionGradeForm(forms.ModelForm):
         return score
 
 
-class AddStudentForm(forms.Form):
+class AddStudentForm(PlainLabels, forms.Form):
     university_id = forms.CharField(max_length=20, label="Student university ID")

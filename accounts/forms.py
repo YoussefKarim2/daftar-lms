@@ -1,10 +1,12 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 
+from lms.forms import PlainLabels
+
 from .models import User
 
 
-class RegisterForm(UserCreationForm):
+class RegisterForm(PlainLabels, UserCreationForm):
     # Admin is left out on purpose, nobody can sign themselves up as one.
     role = forms.ChoiceField(
         choices=[(User.STUDENT, "Student"), (User.INSTRUCTOR, "Teacher")],
@@ -30,7 +32,7 @@ class RegisterForm(UserCreationForm):
         return value
 
 
-class RoleForm(forms.ModelForm):
+class RoleForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = User
         fields = ["role", "is_active"]

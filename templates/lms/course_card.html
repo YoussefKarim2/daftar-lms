@@ -1,0 +1,11 @@
+<a class="course-card" href="{% url 'course_detail' course.id %}">
+  <span class="cover {{ course.tone }}"><span class="course-code">{{ course.code }}</span></span>
+  <span class="course-body">
+    <span class="course-title">{{ course.title }}</span>
+    <span class="course-meta">{{ course.instructor.get_full_name }}{% if course.students %}, {{ course.students }} student{{ course.students|pluralize }}{% endif %}</span>
+    {% if course.tasks %}
+    <span class="progress-row"><span>Assignments handed in</span><span>{{ course.done }} of {{ course.tasks }}</span></span>
+    <progress value="{{ course.done }}" max="{{ course.tasks }}">{{ course.done }} of {{ course.tasks }}</progress>
+    {% endif %}
+  </span>
+</a>
