@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 
 
 class ComplexityValidator:
-    """Require upper, lower, digit and symbol in every password."""
+    # Length is checked by Django (min 12 in settings). This adds the character mix.
 
     def validate(self, password, user=None):
         checks = [

@@ -1,16 +1,26 @@
+from datetime import timedelta
+
 from django.contrib import messages
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from lms.audit import record
+from lms.models import LoginAttempt
+from lms.notify import notify
 
 from . import mfa
 from .forms import RegisterForm, RoleForm
-from .permissions import admin_required
 from .models import User
+from .permissions import admin_required
+
+# Sign up
 
 
 def register(request):
+    # The account is created locked. It only opens once the person proves
+    # they hold the phone, so knowing someone's details is not enough.
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save(commit=False)
@@ -27,28 +37,120 @@ def register_verify(request):
     if not user_id:
         return redirect("register")
     user = get_object_or_404(User, pk=user_id, is_active=False)
+
+    if request.method == "POST":
+        if not mfa.verify(user, request.POST.get("code", "")):
+            record(request, "signup_otp_fail", user.username)
+            messages.error(request, "That code did not match. Check the time on your phone and try again.")
+        else:
+            del request.session["signup_user_id"]
+            user.mfa_enabled = True
+            # Students can start straight away. Teachers get marking rights,
+            # so an admin has to approve them first (least privilege, Lecture 2.1).
+            user.is_active = user.role == User.STUDENT
+            user.save(update_fields=["is_active", "mfa_enabled"])
+            record(request, "signup_verified", f"{user.username} ({user.role})")
+            if user.is_active:
+                messages.success(request, "Account verified. Sign in with your password and your 6-digit code.")
+            else:
+                admins = User.objects.filter(role=User.ADMIN, is_active=True)
+                notify(admins, f"Teacher account waiting for approval: {user.username}", "/accounts/users/")
+                messages.success(request, "Code verified. An administrator will approve your teacher account before you can sign in.")
+            return redirect("login")
+
+    return render(request, "accounts/register_verify.html", {"secret": user.mfa_secret, "qr": mfa.qr_data_uri(user)})
+
+
+# Log in
+
+LOCKOUT_THRESHOLD = 5
+LOCKOUT_WINDOW = timedelta(minutes=15)
+PORTAL_ROLES = {
+    "student": {User.STUDENT},
+    "teacher": {User.INSTRUCTOR, User.ADMIN},
+}
+
+
+def recent_failures(username, ip):
+    since = timezone.now() - LOCKOUT_WINDOW
+    return LoginAttempt.objects.filter(
+        username=username, ip_address=ip, successful=False, created_at__gte=since
+    ).count()
+
+
+class ThrottledLoginView(auth_views.LoginView):
+    # Django's login page plus a lockout after 5 wrong passwords in 15 minutes.
+    # This is the Burp Intruder brute force from Lab 7.1.
+    template_name = "accounts/login.html"
+
+    def post(self, request, *args, **kwargs):
+        username = request.POST.get("username", "")
+        if recent_failures(username, request.META.get("REMOTE_ADDR")) >= LOCKOUT_THRESHOLD:
+            record(request, "login_locked", username)
+            locked = "Too many failed attempts. Try again in 15 minutes."
+            return self.render_to_response(self.get_context_data(form=self.get_form(), locked=locked))
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        user = form.get_user()
+        portal = self.request.POST.get("portal", "student")
+        if user.role not in PORTAL_ROLES.get(portal, set()):
+            # Same wording as a bad password, so the page does not leak the role.
+            record(self.request, "login_wrong_portal", user.username)
+            form.add_error(None, "Please enter a correct username and password for this portal.")
+            return self.form_invalid(form)
+        LoginAttempt.objects.create(username=user.username, ip_address=self.request.META.get("REMOTE_ADDR"), successful=True)
+        response = super().form_valid(form)
+        record(self.request, "login_ok")
+        return response
+
+    def form_invalid(self, form):
+        LoginAttempt.objects.create(
+            username=self.request.POST.get("username", ""), ip_address=self.request.META.get("REMOTE_ADDR")
+        )
+        return super().form_invalid(form)
+
+
+# Two-step login (TOTP)
+
+
+@login_required
+def mfa_setup(request):
+    user = request.user
+    if not user.mfa_secret:
+        user.mfa_secret = mfa.new_secret()
+        user.save(update_fields=["mfa_secret"])
     if request.method == "POST":
         if mfa.verify(user, request.POST.get("code", "")):
-            user.is_active = True
             user.mfa_enabled = True
-            user.save(update_fields=["is_active", "mfa_enabled"])
-            del request.session["signup_user_id"]
-            record(request, "signup_verified", user.username)
-            messages.success(request, "Account verified. Sign in with your password and your 6-digit code.")
-            return redirect("login")
-        record(request, "signup_otp_fail", user.username)
-        messages.error(request, "That code did not match. Check the time on your phone and try again.")
-    return render(
-        request,
-        "accounts/register_verify.html",
-        {"secret": user.mfa_secret, "qr": mfa.qr_data_uri(user)},
-    )
+            user.save(update_fields=["mfa_enabled"])
+            request.session["mfa_passed"] = True
+            record(request, "mfa_enabled", user.username)
+            messages.success(request, "Two-step login is now on.")
+            return redirect("dashboard")
+        messages.error(request, "That code did not match. Try again.")
+    return render(request, "accounts/mfa_setup.html", {"qr": mfa.qr_data_uri(user), "secret": user.mfa_secret})
+
+
+@login_required
+def mfa_challenge(request):
+    if request.method == "POST":
+        if mfa.verify(request.user, request.POST.get("code", "")):
+            request.session["mfa_passed"] = True
+            record(request, "mfa_ok", request.user.username)
+            return redirect("dashboard")
+        record(request, "mfa_fail", request.user.username)
+        messages.error(request, "Incorrect code.")
+    return render(request, "accounts/mfa_challenge.html")
+
+
+# User management, admins only
 
 
 @login_required
 @admin_required
 def user_list(request):
-    users = User.objects.order_by("university_id")
+    users = User.objects.order_by("is_active", "university_id")
     return render(request, "accounts/user_list.html", {"users": users})
 
 

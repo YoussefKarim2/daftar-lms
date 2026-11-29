@@ -4,11 +4,16 @@
 <div class="narrow">
   <div class="card">
     <p class="eyebrow">Step 1 of 2</p>
-    <h1>Student registration</h1>
-    <p class="muted">Passwords need at least 12 characters with an uppercase letter, a lowercase letter, a digit and a symbol. Next you will link an authenticator app; the account stays locked until you do.</p>
+    <h1>Create your account</h1>
+    <p class="muted">Passwords need at least 12 characters with an uppercase letter, a lowercase letter, a digit and a symbol. Next you will link an authenticator app; the account stays locked until you do. Teacher accounts also need an administrator to approve them.</p>
     <form method="post" class="form">
       {% csrf_token %}
-      {{ form.as_p }}
+      <div class="portal">
+        {% for choice in form.role %}{{ choice.tag }}<label for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>{% endfor %}
+      </div>
+      {% for field in form %}{% if field.name != "role" %}
+      <p>{{ field.label_tag }}{{ field }}{% if field.help_text %}<span class="helptext">{{ field.help_text|safe }}</span>{% endif %}{% for error in field.errors %}<span class="errorlist">{{ error }}</span>{% endfor %}</p>
+      {% endif %}{% endfor %}
       <button type="submit" class="btn btn-primary btn-block">Create account</button>
     </form>
     <p class="muted center">Already registered? <a href="{% url 'login' %}">Sign in</a></p>

@@ -2,6 +2,8 @@ from django import forms
 
 from .models import Announcement, AttendanceSession, Course, Grade, Material, Question, Quiz
 
+# Input validation follows the OWASP cheat sheet: allow-list what is accepted
+# and reject the rest, rather than trying to list every bad input.
 ALLOWED_UPLOAD_TYPES = {"application/pdf", "image/png", "image/jpeg", "text/plain"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 

@@ -6,12 +6,17 @@ from django.conf import settings
 from django.db import models
 
 
+# AES with a 256-bit key (Lecture 7, symmetric block ciphers). GCM mode also adds an
+# authentication tag, so a changed ciphertext fails to decrypt instead of giving junk.
+# The key comes from the DJANGO_FIELD_KEY environment variable, never the database.
+
+
 def _cipher():
     return AESGCM(base64.urlsafe_b64decode(settings.FIELD_ENCRYPTION_KEY))
 
 
 def encrypt(text):
-    nonce = os.urandom(12)
+    nonce = os.urandom(12)  # fresh every time, so the same ID never encrypts the same way twice
     sealed = _cipher().encrypt(nonce, text.encode(), None)
     return base64.urlsafe_b64encode(nonce + sealed).decode()
 
@@ -22,7 +27,7 @@ def decrypt(token):
 
 
 class EncryptedTextField(models.TextField):
-    """Stores the value AES-256-GCM encrypted; the app reads and writes plain text."""
+    # The column holds ciphertext. Code that uses the field still sees plain text.
 
     def from_db_value(self, value, expression, connection):
         return decrypt(value) if value else value

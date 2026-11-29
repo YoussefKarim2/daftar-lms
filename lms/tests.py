@@ -10,7 +10,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.utils import timezone
 
 from accounts.models import User
-from accounts.security_mw import RateLimitMiddleware
+from accounts.middleware import RateLimitMiddleware
 from lms.models import (
     Announcement,
     AttendanceSession,
@@ -30,7 +30,7 @@ SECRET = pyotp.random_base32()
 
 
 def sign_in(client, username):
-    """Log in and mark the two-step check as passed, as a real login would."""
+    # Log in and mark the two-step check as passed, like a real login does.
     user = User.objects.get(username=username)
     if not user.mfa_enabled:
         user.mfa_enabled = True
@@ -276,6 +276,38 @@ class SignupOtpTests(TestCase):
     def test_verify_page_needs_a_pending_signup(self):
         response = self.client.get("/accounts/register/verify/")
         self.assertRedirects(response, "/accounts/register/")
+
+
+class TeacherSignupTests(TestCase):
+    form = {**SignupOtpTests.form, "username": "newteacher", "university_id": "T9001", "role": "instructor"}
+
+    def sign_up_and_verify(self):
+        self.client.post("/accounts/register/", self.form)
+        user = User.objects.get(username="newteacher")
+        self.client.post("/accounts/register/verify/", {"code": pyotp.TOTP(user.mfa_secret).now()})
+        user.refresh_from_db()
+        return user
+
+    def test_teacher_waits_for_admin_after_otp(self):
+        admin = User.objects.create_user("boss", password=PASSWORD, role=User.ADMIN, university_id="A9")
+        user = self.sign_up_and_verify()
+        self.assertEqual(user.role, User.INSTRUCTOR)
+        self.assertTrue(user.mfa_enabled)
+        self.assertFalse(user.is_active)
+        self.assertFalse(self.client.login(username="newteacher", password="Strong-Pass-2026!"))
+        self.assertTrue(admin.notifications.filter(message__contains="newteacher").exists())
+
+    def test_admin_approval_lets_teacher_sign_in(self):
+        User.objects.create_user("boss", password=PASSWORD, role=User.ADMIN, university_id="A9")
+        user = self.sign_up_and_verify()
+        sign_in(self.client, "boss")
+        self.client.post(f"/accounts/users/{user.id}/", {"role": "instructor", "is_active": "on"})
+        self.assertTrue(self.client.login(username="newteacher", password="Strong-Pass-2026!"))
+
+    def test_nobody_can_sign_up_as_admin(self):
+        response = self.client.post("/accounts/register/", {**self.form, "role": "admin"})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username="newteacher").exists())
 
 
 class RateLimitTests(SimpleTestCase):

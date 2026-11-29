@@ -5,6 +5,9 @@ from django.core.exceptions import PermissionDenied
 from .models import User
 
 
+# Role-based access control (Lecture 4, Lab 8). Put on a view to say who may open it.
+
+
 def role_required(*roles):
     def decorator(view):
         @wraps(view)

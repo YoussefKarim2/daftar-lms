@@ -3,6 +3,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Secrets come from the environment so they never sit in the git repo.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-key-change-in-production")
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
@@ -28,9 +29,9 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "config.middleware.SecurityHeadersMiddleware",
-    "accounts.security_mw.RateLimitMiddleware",
-    "accounts.security_mw.MfaGateMiddleware",
+    "accounts.middleware.SecurityHeadersMiddleware",
+    "accounts.middleware.RateLimitMiddleware",
+    "accounts.middleware.MfaGateMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -60,6 +61,7 @@ DATABASES = {
     }
 }
 
+# Passwords are stored as salted Argon2 hashes, never as plain text (hashing, Lecture 7).
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
@@ -103,7 +105,8 @@ LOGOUT_REDIRECT_URL = "login"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# --- Security hardening (coursework) ---
+# Cookies and headers. Session cookies are signed with HMAC using SECRET_KEY,
+# HttpOnly stops JavaScript reading them and SameSite helps against CSRF.
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_BROWSER_XSS_FILTER = True
 X_FRAME_OPTIONS = "DENY"
@@ -115,6 +118,7 @@ SESSION_COOKIE_AGE = 1800
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
+# Live server only: HTTPS everywhere and HSTS (TLS, Lectures 7 and 8).
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True

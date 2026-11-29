@@ -23,8 +23,8 @@
       <p><label for="id_password">Password</label>{{ form.password }}</p>
       <button type="submit" class="btn btn-primary btn-block">Sign in</button>
     </form>
-    <p class="muted center">New student? <a href="{% url 'register' %}">Create an account</a></p>
-    <p class="muted center small">Teacher accounts are created by the university administrator.</p>
+    <p class="muted center">New here? <a href="{% url 'register' %}">Create a student or teacher account</a></p>
+    <p class="muted center small">Teacher accounts are approved by the administrator before first sign-in.</p>
   </div>
 </div>
 {% endblock %}

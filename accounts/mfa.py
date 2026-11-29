@@ -20,7 +20,11 @@ def qr_data_uri(user):
     return "data:image/svg+xml;base64," + base64.b64encode(image.to_string()).decode()
 
 
+# One-time codes from an authenticator app. pyotp does the RFC 6238 maths:
+# HMAC-SHA1 of the shared secret and the current 30-second window (HMAC, Lecture 8).
+
+
 def verify(user, code):
     if not user.mfa_secret:
         return False
-    return pyotp.TOTP(user.mfa_secret).verify(code, valid_window=1)
+    return pyotp.TOTP(user.mfa_secret).verify(code, valid_window=1)  # allow one step of clock drift

@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from accounts.mfa import new_secret
 from accounts.models import User
 from lms.models import (
     Announcement,
@@ -70,6 +71,18 @@ class Command(BaseCommand):
                 user.set_password(PASSWORD)
                 user.save()
             users[username] = user
+
+        # A teacher who signed up but is still waiting for the admin, for the approval demo.
+        pending, created = User.objects.get_or_create(
+            username="smithers",
+            defaults={"first_name": "Waylon", "last_name": "Smithers", "role": User.INSTRUCTOR,
+                      "university_id": "T2005", "email": "smithers@simpsons-university.example",
+                      "is_active": False, "mfa_enabled": True, "mfa_secret": new_secret()},
+        )
+        if created:
+            pending.set_password(PASSWORD)
+            pending.save()
+            notify([users["admin1"]], "Teacher account waiting for approval: smithers", "/accounts/users/")
 
         courses = {}
         for code, title, teacher in COURSES:

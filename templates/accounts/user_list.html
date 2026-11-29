@@ -2,6 +2,7 @@
 {% block title %}Users | Daftar LMS{% endblock %}
 {% block content %}
 <h1>User management</h1>
+<p class="muted">To approve a teacher, open Edit and tick Active.</p>
 <table>
   <tr><th>University ID</th><th>Username</th><th>Name</th><th>Role</th><th>Active</th><th></th></tr>
   {% for account in users %}
@@ -10,7 +11,7 @@
     <td>{{ account.username }}</td>
     <td>{{ account.get_full_name }}</td>
     <td>{{ account.get_role_display }}</td>
-    <td>{{ account.is_active|yesno:"Yes,No" }}</td>
+    <td>{% if account.is_active %}Yes{% elif account.role == "instructor" and account.mfa_enabled %}<span class="tag">Waiting for approval</span>{% else %}No{% endif %}</td>
     <td><a href="{% url 'user_edit' account.id %}">Edit</a></td>
   </tr>
   {% endfor %}
