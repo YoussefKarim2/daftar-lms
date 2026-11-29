@@ -1,0 +1,36 @@
+# Post-hardening evidence — 2026-11-29
+
+## 1. Django security test suite
+Ran 7 tests in 2.203s
+OK
+
+## 2. Bandit SAST (post-fix)
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Daftar-Demo-2026!'
+   Severity: Low   Confidence: Medium
+   Location: accounts/management/commands/seed_demo.py:6:11
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Daftar-Test-2026!'
+   Severity: Low   Confidence: Medium
+   Location: lms/tests.py:6:11
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'wrong'
+   Severity: Low   Confidence: Medium
+   Location: lms/tests.py:60:70
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'wrong'
+   Severity: Low   Confidence: Medium
+   Location: lms/tests.py:61:75
+
+## 3. Django deploy check (production flags)
+System check identified some issues:
+WARNINGS:
+System check identified 1 issue (0 silenced).
+
+## 4. Live HTTP security headers (GET /accounts/login/)
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'
+X-Frame-Options: DENY
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: geolocation=(), microphone=(), camera=()
+With DEBUG=0: 301 redirect to https (SECURE_SSL_REDIRECT), HSTS enabled, Secure cookies.
+
+## 5. Cookies
+csrftoken: SameSite=Lax (Secure added when DEBUG=0)
+sessionid: HttpOnly, SameSite=Lax, 30-min expiry (Secure added when DEBUG=0)

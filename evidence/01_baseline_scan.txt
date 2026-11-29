@@ -1,0 +1,17 @@
+# Baseline SAST + code review — 2026-11-29
+
+## Bandit
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Daftar-Demo-2026!'
+   Severity: Low   Confidence: Medium
+   Location: accounts/management/commands/seed_demo.py:6:11
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'django-insecure-j_y84z33&5lnql@%gb#x5y(=@p4oq-f%k9g%+sf%24a%2x-m+='
+   Severity: Low   Confidence: Medium
+   Location: config/settings.py:5:13
+>> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+   Severity: Medium   Confidence: Low
+   Location: lms/views.py:115:12
+
+## Manual code review findings
+- SQLi: lms/views.py student_search() builds SQL by string concatenation
+- Stored XSS: templates/lms/course_detail.html renders announcement body with |safe
+- No password policy, no rate limiting, DEBUG=True, dev SECRET_KEY, weak cookies
