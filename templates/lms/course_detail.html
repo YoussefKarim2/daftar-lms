@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ course.code }} | Daftar LMS{% endblock %}
+{% block content %}
+<h1>{{ course.code }} {{ course.title }}</h1>
+<p class="muted">Instructor: {{ course.instructor.get_full_name }}</p>
+
+<div class="actions">
+  {% if user.role == "student" and not enrolled %}
+  <form method="post" action="{% url 'enrol' course.id %}">{% csrf_token %}<button type="submit">Enrol</button></form>
+  {% endif %}
+  {% if user.role != "student" %}
+  <a class="button" href="{% url 'announcement_new' course.id %}">New announcement</a>
+  <a class="button" href="{% url 'material_new' course.id %}">Upload material</a>
+  <a class="button" href="{% url 'gradebook' course.id %}">Gradebook</a>
+  {% endif %}
+</div>
+
+<h2>Announcements</h2>
+{% for item in course.announcements.all %}
+<div class="card">
+  <strong>{{ item.title }}</strong>
+  <div class="muted">{{ item.author.get_full_name }}, {{ item.created_at|date:"j M Y H:i" }}</div>
+  <div>{{ item.body|safe }}</div>
+</div>
+{% empty %}
+<p class="muted">No announcements.</p>
+{% endfor %}
+
+<h2>Materials</h2>
+<ul>
+  {% for item in course.materials.all %}
+  <li><a href="{{ item.file.url }}">{{ item.title }}</a> <span class="muted">{{ item.uploaded_at|date:"j M Y" }}</span></li>
+  {% empty %}
+  <li class="muted">No materials.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

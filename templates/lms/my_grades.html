@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}My grades | Daftar LMS{% endblock %}
+{% block content %}
+<h1>My grades</h1>
+<table>
+  <tr><th>Course</th><th>Score</th><th></th></tr>
+  {% for grade in grades %}
+  <tr>
+    <td>{{ grade.course }}</td>
+    <td>{{ grade.score }}</td>
+    <td><a href="{% url 'grade_detail' grade.id %}">Feedback</a></td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="3" class="muted">No grades published yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

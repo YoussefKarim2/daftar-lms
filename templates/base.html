@@ -1,0 +1,32 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Daftar LMS{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+<header>
+  <a class="brand" href="{% url 'dashboard' %}">Daftar LMS</a>
+  {% if user.is_authenticated %}
+  <nav>
+    <a href="{% url 'course_list' %}">Courses</a>
+    {% if user.role == "student" %}<a href="{% url 'my_grades' %}">My grades</a>{% endif %}
+    {% if user.role != "student" %}<a href="{% url 'student_search' %}">Find student</a>{% endif %}
+    {% if user.role == "admin" %}<a href="{% url 'user_list' %}">Users</a>{% endif %}
+  </nav>
+  <form class="logout" method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <span>{{ user.username }} ({{ user.get_role_display }})</span>
+    <button type="submit">Log out</button>
+  </form>
+  {% endif %}
+</header>
+<main>
+  {% for message in messages %}<p class="flash {{ message.tags }}">{{ message }}</p>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer>Simpsons University. Daftar LMS coursework build.</footer>
+</body>
+</html>

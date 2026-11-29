@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Edit user | Daftar LMS{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Edit {{ account.username }}</h1>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Save</button>
+  </form>
+</div>
+{% endblock %}

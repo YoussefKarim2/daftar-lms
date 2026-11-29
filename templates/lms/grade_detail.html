@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Grade | Daftar LMS{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{{ grade.course }}</h1>
+  <p><strong>Student:</strong> {{ grade.student }}</p>
+  <p><strong>Score:</strong> {{ grade.score }} / 100</p>
+  <p><strong>Feedback:</strong> {{ grade.feedback|default:"None" }}</p>
+  <p class="muted">Graded by {{ grade.graded_by.get_full_name }} on {{ grade.updated_at|date:"j M Y" }}</p>
+</div>
+{% endblock %}

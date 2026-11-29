@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Users | Daftar LMS{% endblock %}
+{% block content %}
+<h1>User management</h1>
+<table>
+  <tr><th>University ID</th><th>Username</th><th>Name</th><th>Role</th><th>Active</th><th></th></tr>
+  {% for account in users %}
+  <tr>
+    <td>{{ account.university_id }}</td>
+    <td>{{ account.username }}</td>
+    <td>{{ account.get_full_name }}</td>
+    <td>{{ account.get_role_display }}</td>
+    <td>{{ account.is_active|yesno:"Yes,No" }}</td>
+    <td><a href="{% url 'user_edit' account.id %}">Edit</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

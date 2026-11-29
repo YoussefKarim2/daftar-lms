@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Welcome, {{ user.first_name|default:user.username }}</h1>
+<h2>{% if user.role == "student" %}My courses{% elif user.role == "instructor" %}Courses I teach{% else %}All courses{% endif %}</h2>
+{% for course in courses %}
+<div class="card">
+  <a href="{% url 'course_detail' course.id %}"><strong>{{ course.code }}</strong> {{ course.title }}</a>
+  <div class="muted">Instructor: {{ course.instructor.get_full_name }}</div>
+</div>
+{% empty %}
+<p class="muted">No courses yet. <a href="{% url 'course_list' %}">Browse the catalogue</a>.</p>
+{% endfor %}
+{% endblock %}
