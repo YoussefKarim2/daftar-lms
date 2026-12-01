@@ -100,3 +100,24 @@ These are specified in the report's architecture section and are set up on the s
 | Central log monitoring | Wazuh SIEM |
 | Backups | 3-2-1 rule with one immutable copy |
 | Upload virus scanning | ClamAV |
+
+## Putting it online (Oracle Cloud Always Free)
+
+`deploy/setup.sh` turns a fresh Oracle Cloud Ubuntu server into a live Daftar site: nginx in front, gunicorn running Django, a Let's Encrypt HTTPS certificate on a free `<your-ip>.sslip.io` name, the server firewall opened for ports 80 and 443 only, and random secrets in `/opt/daftar/.env`.
+
+1. In the Oracle console create a Compute instance: image **Ubuntu 24.04**, shape **VM.Standard.E2.1.Micro** or **VM.Standard.A1.Flex** (both Always Free). Download the SSH private key it offers.
+2. Open the instance's subnet, then its **Default Security List**, and add an ingress rule: source `0.0.0.0/0`, TCP, destination ports `80,443`.
+3. On your Mac:
+   ```
+   chmod 400 ~/Downloads/ssh-key-*.key
+   scp -i ~/Downloads/ssh-key-*.key ~/Downloads/daftar/deliverables/daftar_lms_code.zip ubuntu@<PUBLIC-IP>:~
+   ssh -i ~/Downloads/ssh-key-*.key ubuntu@<PUBLIC-IP>
+   ```
+4. On the server:
+   ```
+   python3 -m zipfile -e daftar_lms_code.zip . && cd daftar
+   bash deploy/setup.sh you@example.com
+   ```
+5. The script ends by printing the site address (`https://<ip-with-dashes>.sslip.io`) and a new random password for the demo accounts.
+
+To update the live site later, upload a new zip, unzip it over the old folder and run the same command again. Secrets and the database are kept.

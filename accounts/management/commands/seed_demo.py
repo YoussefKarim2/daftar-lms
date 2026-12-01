@@ -55,7 +55,12 @@ ENROLMENTS = {
 class Command(BaseCommand):
     help = "Load demo users, courses, deadlines and grades for the coursework presentation."
 
+    def add_arguments(self, parser):
+        # On a public server use your own password, not the one in the README.
+        parser.add_argument("--password", default=PASSWORD)
+
     def handle(self, *args, **options):
+        password = options["password"]
         users = {}
         for username, first, last, role, uni_id, national_id in PEOPLE:
             user, created = User.objects.get_or_create(
@@ -70,7 +75,7 @@ class Command(BaseCommand):
                 },
             )
             if created:
-                user.set_password(PASSWORD)
+                user.set_password(password)
                 user.save()
             users[username] = user
 
@@ -82,7 +87,7 @@ class Command(BaseCommand):
                       "is_active": False, "mfa_enabled": True, "mfa_secret": new_secret()},
         )
         if created:
-            pending.set_password(PASSWORD)
+            pending.set_password(password)
             pending.save()
             notify([users["admin1"]], "Teacher account waiting for approval: smithers", "/accounts/users/")
 
@@ -161,4 +166,4 @@ class Command(BaseCommand):
             defaults={"due_at": now + timedelta(days=8), "max_score": 10, "created_by": users["krabappel"]},
         )
 
-        self.stdout.write(f"Demo data loaded. Password for every demo account: {PASSWORD}")
+        self.stdout.write(f"Demo data loaded. Password for every demo account: {password}")

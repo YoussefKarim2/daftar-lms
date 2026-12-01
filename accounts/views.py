@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from lms.audit import record
+from lms.audit import client_ip, record
 from lms.models import LoginAttempt
 from lms.notify import notify
 
@@ -85,7 +85,7 @@ class ThrottledLoginView(auth_views.LoginView):
 
     def post(self, request, *args, **kwargs):
         username = request.POST.get("username", "")
-        if recent_failures(username, request.META.get("REMOTE_ADDR")) >= LOCKOUT_THRESHOLD:
+        if recent_failures(username, client_ip(request)) >= LOCKOUT_THRESHOLD:
             record(request, "login_locked", username)
             locked = "Too many failed attempts. Try again in 15 minutes."
             return self.render_to_response(self.get_context_data(form=self.get_form(), locked=locked))
@@ -99,14 +99,14 @@ class ThrottledLoginView(auth_views.LoginView):
             record(self.request, "login_wrong_portal", user.username)
             form.add_error(None, "Please enter a correct username and password for this portal.")
             return self.form_invalid(form)
-        LoginAttempt.objects.create(username=user.username, ip_address=self.request.META.get("REMOTE_ADDR"), successful=True)
+        LoginAttempt.objects.create(username=user.username, ip_address=client_ip(self.request), successful=True)
         response = super().form_valid(form)
         record(self.request, "login_ok")
         return response
 
     def form_invalid(self, form):
         LoginAttempt.objects.create(
-            username=self.request.POST.get("username", ""), ip_address=self.request.META.get("REMOTE_ADDR")
+            username=self.request.POST.get("username", ""), ip_address=client_ip(self.request)
         )
         return super().form_invalid(form)
 

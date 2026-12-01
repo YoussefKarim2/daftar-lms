@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from accounts.middleware import RateLimitMiddleware
+from lms.audit import client_ip
 from lms.models import (
     Announcement,
     Assignment,
@@ -347,6 +348,18 @@ class WafTests(TestCase):
         self.client.logout()
         response = self.client.post("/accounts/login/", {"username": "skinner", "password": "' OR '1'='1"})
         self.assertEqual(response.status_code, 200)
+
+
+class ClientIpTests(SimpleTestCase):
+    def test_forwarded_ip_ignored_without_proxy(self):
+        # Otherwise anyone could send a fake X-Real-IP and dodge the lockout.
+        request = RequestFactory().get("/", HTTP_X_REAL_IP="6.6.6.6", REMOTE_ADDR="10.0.0.1")
+        self.assertEqual(client_ip(request), "10.0.0.1")
+
+    @override_settings(BEHIND_PROXY=True)
+    def test_forwarded_ip_used_behind_nginx(self):
+        request = RequestFactory().get("/", HTTP_X_REAL_IP="203.0.113.7", REMOTE_ADDR="127.0.0.1")
+        self.assertEqual(client_ip(request), "203.0.113.7")
 
 
 class RateLimitTests(SimpleTestCase):

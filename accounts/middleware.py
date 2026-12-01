@@ -5,7 +5,7 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
-from lms.audit import record
+from lms.audit import client_ip, record
 
 
 class SecurityHeadersMiddleware:
@@ -72,7 +72,7 @@ class RateLimitMiddleware:
 
     def __call__(self, request):
         if request.path in self.WATCH:
-            ip = request.META.get("REMOTE_ADDR", "?")
+            ip = client_ip(request) or "?"
             now = time.time()
             recent = [t for t in self.hits.get(ip, []) if now - t < self.WINDOW]
             recent.append(now)

@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Puts Daftar live on a fresh Oracle Cloud Ubuntu server.
+# Run it from inside the unzipped daftar folder:
+#     bash deploy/setup.sh your@email.com
+# The email is only used by Let's Encrypt for certificate expiry notices.
+# Safe to run again after you upload a newer copy of the code.
+set -euo pipefail
+
+EMAIL="${1:?Usage: bash deploy/setup.sh your@email.com}"
+APP=/opt/daftar
+SRC="$(cd "$(dirname "$0")/.." && pwd)"
+
+IP="$(curl -s https://api.ipify.org || curl -s https://ifconfig.me)"
+HOST="${IP//./-}.sslip.io"   # free name that points at this IP, so we can get a certificate
+echo "Public IP: $IP, site name: $HOST"
+
+echo "1/7 Installing packages"
+sudo apt-get update -y
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv nginx certbot python3-certbot-nginx iptables-persistent rsync
+
+echo "2/7 Copying the code to $APP"
+id daftar >/dev/null 2>&1 || sudo useradd --system --home "$APP" --shell /usr/sbin/nologin daftar
+sudo mkdir -p "$APP"
+sudo rsync -a --delete --exclude .venv --exclude .env --exclude db.sqlite3 --exclude media --exclude staticfiles \
+    --exclude '*.whl' --exclude __pycache__ "$SRC/" "$APP/"
+
+echo "3/7 Python packages"
+[ -d "$APP/.venv" ] || sudo python3 -m venv "$APP/.venv"
+sudo "$APP/.venv/bin/pip" install --quiet --upgrade pip
+sudo "$APP/.venv/bin/pip" install --quiet -r "$APP/requirements.txt"
+
+echo "4/7 Secrets (made once, kept on later runs)"
+if [ ! -f "$APP/.env" ]; then
+    SECRET="$(python3 -c 'import secrets;print(secrets.token_urlsafe(50))')"
+    FIELDKEY="$(python3 -c 'import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
+    DEMOPW="Daftar-$(python3 -c 'import secrets;print(secrets.token_hex(4))')!Aa"
+    sudo tee "$APP/.env" >/dev/null <<ENV
+DJANGO_SECRET_KEY=$SECRET
+DJANGO_FIELD_KEY=$FIELDKEY
+DJANGO_DEBUG=0
+DJANGO_HTTPS=1
+DJANGO_BEHIND_PROXY=1
+DJANGO_ALLOWED_HOSTS=$HOST,$IP
+DEMO_PASSWORD=$DEMOPW
+ENV
+fi
+sudo chown -R daftar:www-data "$APP"
+sudo chmod 600 "$APP/.env"
+run() { sudo -u daftar bash -c "set -a; . $APP/.env; set +a; cd $APP; .venv/bin/python manage.py $*"; }
+run migrate --noinput
+run collectstatic --noinput
+run 'seed_demo --password "$DEMO_PASSWORD"'
+
+echo "5/7 App server (gunicorn) as a service"
+sudo tee /etc/systemd/system/daftar.service >/dev/null <<UNIT
+[Unit]
+Description=Daftar LMS
+After=network.target
+
+[Service]
+User=daftar
+Group=www-data
+WorkingDirectory=$APP
+EnvironmentFile=$APP/.env
+RuntimeDirectory=daftar
+ExecStart=$APP/.venv/bin/gunicorn --workers 2 --umask 007 --bind unix:/run/daftar/daftar.sock config.wsgi:application
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+sudo systemctl daemon-reload
+sudo systemctl enable --now daftar
+sudo systemctl restart daftar
+
+echo "6/7 Web server (nginx) and the server firewall"
+sudo tee /etc/nginx/sites-available/daftar >/dev/null <<NGINX
+server {
+    listen 80;
+    server_name $HOST $IP;
+    server_tokens off;
+    client_max_body_size 11M;
+
+    location /static/ { alias $APP/staticfiles/; }
+    # No /media/ location on purpose: uploads are only served through Django's checked download views.
+
+    location / {
+        proxy_pass http://unix:/run/daftar/daftar.sock;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+NGINX
+sudo ln -sf /etc/nginx/sites-available/daftar /etc/nginx/sites-enabled/daftar
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx
+# Oracle's Ubuntu image rejects everything except SSH. Allow web traffic only (ports 80 and 443).
+if ! sudo iptables -C INPUT -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -j ACCEPT 2>/dev/null; then
+    sudo iptables -I INPUT 1 -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -j ACCEPT
+fi
+sudo netfilter-persistent save
+
+echo "7/7 HTTPS certificate from Let's Encrypt"
+if sudo certbot --nginx -d "$HOST" -m "$EMAIL" --agree-tos --non-interactive --redirect; then
+    URL="https://$HOST"
+else
+    echo "Could not get a certificate yet (is port 80 open in the Oracle security list?). Running on plain HTTP for now."
+    sudo sed -i 's/^DJANGO_HTTPS=1/DJANGO_HTTPS=0/' "$APP/.env"
+    sudo systemctl restart daftar
+    URL="http://$HOST"
+fi
+
+PW="$(sudo grep ^DEMO_PASSWORD= "$APP/.env" | cut -d= -f2-)"
+echo
+echo "Daftar is live at: $URL"
+echo "Demo accounts (lisa, skinner, admin1, ...) all use the password: $PW"
+echo "Keep that password to yourself; it is not the one in the README."
