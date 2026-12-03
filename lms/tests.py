@@ -1,11 +1,14 @@
+import os
+import subprocess
+import sys
+import tempfile
 from datetime import timedelta
 
 import pyotp
+from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.http import HttpResponse
-import tempfile
-
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
@@ -360,6 +363,18 @@ class ClientIpTests(SimpleTestCase):
     def test_forwarded_ip_used_behind_nginx(self):
         request = RequestFactory().get("/", HTTP_X_REAL_IP="203.0.113.7", REMOTE_ADDR="127.0.0.1")
         self.assertEqual(client_ip(request), "203.0.113.7")
+
+
+class LiveSettingsTests(SimpleTestCase):
+    def test_live_mode_refuses_to_start_without_keys(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("DJANGO_")}
+        env["DJANGO_DEBUG"] = "0"
+        result = subprocess.run(
+            [sys.executable, "-c", "import django, os; os.environ['DJANGO_SETTINGS_MODULE']='config.settings'; django.setup()"],
+            cwd=settings.BASE_DIR, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("DJANGO_FIELD_KEY", result.stderr)
 
 
 class RateLimitTests(SimpleTestCase):

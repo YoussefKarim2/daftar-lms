@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Secrets come from the environment so they never sit in the git repo.
@@ -8,6 +10,11 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-key-change-in-product
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 FIELD_ENCRYPTION_KEY = os.environ.get("DJANGO_FIELD_KEY", "r90jqBmHSyTr2OSyd_Shkl53OemqGjpQBbIb2oZztjg=")
+
+# The two fallback keys above are for running on a laptop only. Found in code review:
+# without this check a live server missing its keys would quietly use them.
+if not DEBUG and not ("DJANGO_SECRET_KEY" in os.environ and "DJANGO_FIELD_KEY" in os.environ):
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY and DJANGO_FIELD_KEY before running with DJANGO_DEBUG=0.")
 
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
 # Set on the live server, where nginx forwards requests to Django.

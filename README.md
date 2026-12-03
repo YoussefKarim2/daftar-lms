@@ -37,13 +37,13 @@ Every account must use two-step login. On first sign-in you are asked to scan a 
 | `lms/access.py` | Ownership checks used by every course page |
 | `lms/views/` | One file per feature: courses, assignments, participants and reports, grades, quizzes, attendance, notifications |
 | `lms/forms.py` | Input validation and upload allow-list |
-| `lms/tests.py` | 58 security tests |
+| `lms/tests.py` | 61 security tests |
 
 For production, set `DJANGO_SECRET_KEY`, `DJANGO_FIELD_KEY`, `DJANGO_DEBUG=0` and `DJANGO_ALLOWED_HOSTS` (see `.env.example`).
 
 ## Security features
 
-Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test lms`, 58 tests).
+Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test lms`, 61 tests).
 
 | # | Security feature | Threat it stops (OWASP Top 10:2025) | Tool / technique | Where in the code | Proof |
 |---|---|---|---|---|---|
@@ -75,14 +75,21 @@ Each control below is in the code and, where it can be, covered by an automated 
 | 26 | Assignment submissions | Students opening or marking each other's work (A01) | Only the owner or the course teacher can download a submission; only the course teacher can mark; marked work is locked for the student | `lms/views/assignments.py` | 4 teacher-tools tests |
 | 27 | Teacher course tools | Students reaching participants, reports or gradebook (A01) | Participants, gradebook and report pages use require_teacher on every request; adding a student is audited and checks the university ID | `lms/views/participants.py, lms/access.py` | test_participants_add_and_remove_teacher_only, test_teacher_dashboard_and_report |
 | 28 | Web application firewall (in the app) | Common XSS, SQL injection and path traversal payloads (A03, A01) | Django middleware with 7 regex rules on URL, query and form fields; 403 page and audit-log entry on a match; passwords skipped | `accounts/middleware.py` | 6 WAF tests |
+| 29 | Live-mode key check | A live server running on the laptop fallback keys (A02) | Settings refuse to start with DEBUG off unless DJANGO_SECRET_KEY and DJANGO_FIELD_KEY are set | `config/settings.py` | test_live_mode_refuses_to_start_without_keys |
 
 ## Testing tools
+
+Full scan output: `evidence/04_vulnerability_scans.txt`.
 
 | Tool | What it does | Result |
 |---|---|---|
 | Bandit | Static analysis (SAST) of the Python code | Found the SQL injection (B608) in the baseline; 0 medium or high issues in the final build |
 | pyflakes | Finds unused imports and dead code | Clean |
-| Django test runner | Attacker-style tests run against the app through its test client | 58 tests pass |
+| Django test runner | Attacker-style tests run against the app through its test client | 61 tests pass |
+| SQLMap | Automated SQL injection scanner (Lab 7.1) | Baseline injectable, 15 tables listed; hardened not injectable, WAF detected |
+| Nikto | Web server vulnerability scanner (Labs 2.1, 4) | Hardened: 6,544 checks, 0 vulnerabilities |
+| Nmap | Port and service scan (Lab 4) | Only port 80 (nginx) open |
+| pip-audit | Checks every Python package for known vulnerabilities | No known vulnerabilities |
 | manage.py check --deploy | Audits the production security settings | No issues with a real secret key |
 | Playwright (headless Chromium) | Opens the pages in a real browser for checks and screenshots | Screenshots used in this report |
 | curl | Reads the HTTP security headers and cookie flags | Header evidence in evidence/03_post_fix.txt |
