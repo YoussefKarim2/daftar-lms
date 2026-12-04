@@ -1,4 +1,5 @@
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
 
 from .models import Announcement, Assignment, AttendanceSession, Course, Grade, Material, Question, Quiz, Submission
 
@@ -104,8 +105,8 @@ class SubmissionForm(PlainLabels, forms.ModelForm):
 
     def clean_file(self):
         upload = self.cleaned_data["file"]
-        # Only check a new upload. An earlier file already passed.
-        if upload and hasattr(upload, "content_type"):
+        # Only a new upload is checked; a file kept from an earlier submit already passed.
+        if isinstance(upload, UploadedFile):
             check_upload(upload)
         return upload
 
