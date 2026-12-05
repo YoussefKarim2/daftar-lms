@@ -155,6 +155,7 @@ def api_view(handler):
             user, _ = bearer_user(request)
         except jwt.InvalidTokenError:
             return error("Invalid or expired access token.", 401)
+        request.user = user  # so audit records name the token's owner and role
         return handler(request, user, *args, **kwargs)
     return wrapper
 

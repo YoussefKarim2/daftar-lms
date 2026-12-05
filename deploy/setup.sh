@@ -90,12 +90,19 @@ server {
     server_tokens off;
     client_max_body_size 11M;
 
-    location /static/ { alias $APP/staticfiles/; }
+    # nginx serves these files itself, so Django's headers are not on them (found by OWASP ZAP).
+    location /static/ {
+        alias $APP/staticfiles/;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header Content-Security-Policy "default-src 'none'; style-src 'self'; frame-ancestors 'none'; form-action 'none'" always;
+    }
     # No /media/ location on purpose: uploads are only served through Django's checked download views.
 
     location ~ ^/(accounts/login|accounts/mfa/challenge|accounts/register/verify|api/auth)/ {
         limit_req zone=signin burst=5 nodelay;
         limit_req_status 429;
+        error_page 429 /static/too-many.html;  # nginx's own error page would have no security headers
         proxy_pass http://unix:/run/daftar/daftar.sock;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;

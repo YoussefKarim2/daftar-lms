@@ -24,6 +24,9 @@ class SecurityHeadersMiddleware:
         response = self.get_response(request)
         response.setdefault("Content-Security-Policy", settings.CSP_HEADER)
         response.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        if request.user.is_authenticated:
+            # Grades and personal details should not sit in a shared or browser cache.
+            response["Cache-Control"] = "no-store"
         return response
 
 

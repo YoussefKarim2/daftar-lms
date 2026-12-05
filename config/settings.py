@@ -182,5 +182,6 @@ if not DEBUG:
 
 CSP_HEADER = (
     "default-src 'self'; script-src 'self'; style-src 'self'; "
-    "img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+    "img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
+    "form-action 'self'"  # form-action does not fall back to default-src (found by OWASP ZAP)
 )

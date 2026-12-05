@@ -1,0 +1,59 @@
+Daftar LMS - OWASP ZAP 2.16.1 scans and manual replay checks (5 December 2026)
+Target: production layout on this machine. nginx with TLS on :8443 -> gunicorn (4 workers, unix socket),
+DJANGO_DEBUG=0, DJANGO_HTTPS=1, DJANGO_BEHIND_PROXY=1, seeded demo data. Scripts in tools/zap/.
+
+=== 1. ZAP baseline (spider + passive rules), not signed in - FIRST RUN ===
+Medium        CSP: Failure to Define Directive with No Fallback  (7 URLs)   form-action missing from the CSP
+Low           Strict-Transport-Security Header Not Set  (1 URL)            /static/style.css, served by nginx
+Low           X-Content-Type-Options Header Missing  (1 URL)               /static/style.css, served by nginx
+Informational Session Management Response Identified, Authentication Request Identified, Re-examine Cache-control
+
+Fixes: added form-action 'self' to CSP_HEADER (config/settings.py); nginx /static/ location now adds
+nosniff, HSTS and a CSP (deploy/setup.sh).
+
+=== 2. ZAP baseline - SECOND RUN after the fixes ===
+High 0, Medium 0, Low 0. Informational only: Session Management Response Identified,
+Authentication Request Identified, Re-examine Cache-control Directives.
+
+=== 3. ZAP active scan, not signed in ===
+8,288 attack requests. High 0, Medium 0, Low 0. Informational: User Agent Fuzzer.
+The WAF logged the injection probes as waf_block events; the sign-in URLs answered 429 once
+the nginx limit (30/min, burst 5) was reached, so brute-force style rules could not run at speed.
+
+During this run one more gap showed up: the 429 page nginx writes itself had no security headers
+(ZAP: "CSP Header Not Set" on 4 URLs). Fix: error_page 429 /static/too-many.html, which picks up
+the static location's headers.
+
+=== 4. ZAP active scan, signed in as student bart (session cookie + same User-Agent) ===
+Spider found 31 URLs. 7,744 attack requests. High 0, Medium 0, Low 0.
+Informational: Re-examine Cache-control Directives (24 URLs), Session Management Response Identified,
+User Agent Fuzzer. Follow-up: signed-in responses now send Cache-Control: no-store
+(accounts/middleware.py, test_signed_in_pages_are_not_cached).
+The session was still valid after the scan, so the scan really ran as a signed-in student.
+
+=== 5. Manual replay checks (tools/zap/replay.py) ===
+bart opens his own grade                                       -> 200 /grades/1/
+bart changes the id to lisa's grade (IDOR)                     -> 403 /grades/2/
+bart opens the gradebook of course 1                           -> 403 /courses/1/gradebook/
+bart opens the admin audit log                                 -> 403 /audit/
+bart opens the security dashboard                              -> 403 /security/
+stolen session cookie replayed from another browser            -> 200 /accounts/login/
+bart's own browser after the replay (session was killed)       -> 200 /accounts/login/?next=/grades/
+API: bart gets an access token                                 -> 200 /api/auth/token/
+API: bart reads another course's grade list                    -> 403 /api/courses/1/grades/
+API: refresh once (normal rotation)                            -> 200 /api/auth/refresh/
+API: attacker replays the OLD refresh token                    -> 401 /api/auth/refresh/
+API: bart's NEW refresh token after the reuse (family revoked) -> 401 /api/auth/refresh/
+
+Audit log entries written by the app during the replay (newest first, outcome = denied):
+
+20:47:36 - refresh_reuse_detected bart
+20:47:33 - refresh_reuse_detected bart
+20:47:27 student api_rbac_denied bart -> course 1
+20:47:26 student session_hijack_blocked bart
+20:47:26 student rbac_denied GET /security/
+20:47:26 student rbac_denied GET /audit/
+20:47:26 student rbac_denied GET /courses/1/gradebook/
+
+Bug found while reading this log: waf_block events were stored with outcome "success" because the
+keyword list had "blocked" not "block". Fixed in lms/audit.py and covered by WafTests.

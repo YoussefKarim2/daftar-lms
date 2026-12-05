@@ -337,7 +337,7 @@ class WafTests(TestCase):
     def test_sql_injection_is_blocked_and_logged(self):
         response = self.client.get("/students/search/", {"q": "' OR '1'='1"})
         self.assertEqual(response.status_code, 403)
-        self.assertTrue(AuditEvent.objects.filter(action="waf_block", detail__contains="SQL injection").exists())
+        self.assertTrue(AuditEvent.objects.filter(action="waf_block", outcome="denied", detail__contains="SQL injection").exists())
 
     def test_union_select_is_blocked(self):
         self.assertEqual(self.client.get("/students/search/", {"q": "x UNION SELECT password FROM accounts_user"}).status_code, 403)
@@ -863,6 +863,10 @@ class PrivacyAndAuditTests(TestCase):
             event.save()
         with self.assertRaises(PermissionError):
             event.delete()
+
+    def test_signed_in_pages_are_not_cached(self):
+        sign_in(self.client, "bart")
+        self.assertEqual(self.client.get("/grades/")["Cache-Control"], "no-store")
 
     def test_forbidden_page_is_logged_and_shown_on_dashboard(self):
         sign_in(self.client, "bart")

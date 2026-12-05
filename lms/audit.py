@@ -16,7 +16,7 @@ def client_ip(request):
 
 
 log = logging.getLogger("daftar.audit")
-DENIED_WORDS = ("fail", "denied", "blocked", "locked", "reuse", "mismatch", "hijack", "expired", "wrong")
+DENIED_WORDS = ("fail", "denied", "block", "locked", "reuse", "mismatch", "hijack", "expired", "wrong")
 
 
 def record(request, action, detail=""):
