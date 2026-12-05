@@ -1,3 +1,5 @@
+# GDPR pages: download your own data, and admin-approved erasure (SRS M07-04).
+
 import json
 
 from django.contrib import messages

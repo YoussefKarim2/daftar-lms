@@ -1,3 +1,6 @@
+# JSON API: sign in for tokens, refresh, sign out, and read-only grade endpoints.
+# Every read checks the token and the same ownership rules as the web pages.
+
 import json
 
 import jwt

@@ -1,3 +1,5 @@
+# Web addresses for the LMS pages.
+
 from django.urls import path
 
 from . import views

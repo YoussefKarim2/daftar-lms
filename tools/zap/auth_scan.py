@@ -1,3 +1,6 @@
+# OWASP ZAP spider + active scan while signed in as a student.
+# Needs ZAP running on 127.0.0.1:8090 and the site on https://localhost:8443.
+
 import time
 from zapv2 import ZAPv2
 from login import login, UA, BASE

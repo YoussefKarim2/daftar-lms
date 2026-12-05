@@ -1,3 +1,5 @@
+# Two-step login: TOTP codes from an authenticator app and one-time recovery codes (SRS M01-06).
+
 import base64
 import secrets
 

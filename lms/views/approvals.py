@@ -1,3 +1,5 @@
+# Grade approval pages for the Head of Department (approver role, SRS M03-03).
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q

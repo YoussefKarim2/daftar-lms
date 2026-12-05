@@ -1,3 +1,6 @@
+# `python manage.py seed_demo` fills an empty database with the demo accounts,
+# courses and grades used in testing and in the presentation (SRS reproducibility rule).
+
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand

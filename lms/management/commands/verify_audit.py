@@ -1,3 +1,5 @@
+# `python manage.py verify_audit` re-checks the audit log hash chain.
+
 import json
 
 from django.conf import settings

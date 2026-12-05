@@ -1,3 +1,5 @@
+# Small helper that sends an in-app notification to a list of users.
+
 from .models import Notification
 
 

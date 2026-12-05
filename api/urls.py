@@ -1,3 +1,5 @@
+# API addresses. The full contract is in docs/openapi.yaml.
+
 from django.urls import path
 
 from . import views

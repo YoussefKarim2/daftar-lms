@@ -1,3 +1,5 @@
+# Django app for the JSON API used by the mobile client.
+
 from django.apps import AppConfig
 
 

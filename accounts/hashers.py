@@ -1,3 +1,5 @@
+# Password hashing settings (Argon2id, SRS M01-05).
+
 from django.contrib.auth.hashers import Argon2PasswordHasher
 
 

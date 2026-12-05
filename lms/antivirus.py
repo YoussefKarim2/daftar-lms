@@ -1,3 +1,5 @@
+# Virus scanning of uploads through the ClamAV daemon (SRS M02-04).
+
 import logging
 import socket
 import struct

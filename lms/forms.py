@@ -1,3 +1,5 @@
+# Input validation for every form, including the upload checks (SRS M02-02).
+
 import os
 
 from django import forms

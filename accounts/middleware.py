@@ -1,3 +1,8 @@
+# Checks that run on every request, before any page code:
+#   security headers + CSP, the web application firewall, rate limiting,
+#   the session guard (device binding, 8-hour cap), 403 logging and the MFA gate.
+# Their order is set in MIDDLEWARE in config/settings.py.
+
 import hashlib
 import ipaddress
 import json

@@ -1,3 +1,5 @@
+# Database field that stores its value encrypted (national ID, SRS M07-02).
+
 import base64
 import os
 

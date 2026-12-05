@@ -1,3 +1,5 @@
+# Django app for users, sign-in and account security.
+
 from django.apps import AppConfig
 
 

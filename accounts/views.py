@@ -1,3 +1,6 @@
+# Sign-up with OTP, sign-in with lockout, two-step login, password change and
+# user management for admins.
+
 import time
 from datetime import timedelta
 

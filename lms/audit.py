@@ -1,3 +1,5 @@
+# Writes security events to the audit log and to logs/audit.jsonl (SRS M10-01).
+
 import json
 import logging
 

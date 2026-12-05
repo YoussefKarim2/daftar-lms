@@ -1,3 +1,5 @@
+# Courses, enrolment, materials and announcements.
+
 from datetime import timedelta
 
 import bleach

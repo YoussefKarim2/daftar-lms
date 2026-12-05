@@ -1,3 +1,5 @@
+# Django settings for Daftar. Each security setting has a comment saying what it protects.
+
 import os
 from pathlib import Path
 
@@ -26,7 +28,7 @@ HTTPS = os.environ.get("DJANGO_HTTPS", "1") == "1"
 JWT_PRIVATE_KEY_FILE = os.environ.get("DJANGO_JWT_KEY_FILE", str(BASE_DIR / "keys" / "jwt_private.pem"))
 JWT_MAKE_DEV_KEY = DEBUG
 REFRESH_COOKIE_NAME = "refresh_token"
-PWNED_CHECK = os.environ.get("DJANGO_PWNED_CHECK", "0") == "1"
+PWNED_CHECK = os.environ.get("DJANGO_PWNED_CHECK", "0") == "1"  # breached-password check, needs internet
 CLAMAV_SOCKET = os.environ.get("DJANGO_CLAMAV_SOCKET", "")  # e.g. /var/run/clamav/clamd.ctl
 QUARANTINE_DIR = BASE_DIR / "quarantine"
 BACKUP_STATUS_FILE = BASE_DIR / "logs" / "backup_status"  # written by deploy/backup.sh
@@ -42,6 +44,8 @@ INSTALLED_APPS = [
     "lms",
 ]
 
+# Order matters: the session and user must exist before the session guard and MFA gate,
+# and the WAF and rate limit run before any page code.
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -95,6 +99,8 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
+# Password rules: 12+ characters, mixed character types, not like the username,
+# not common, not all digits and not found in a known breach.
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
@@ -136,6 +142,8 @@ LOGGING = {
     "handlers": {"audit_file": {"class": "logging.FileHandler", "filename": AUDIT_JSONL, "formatter": "raw"}},
     "loggers": {"daftar.audit": {"handlers": ["audit_file"], "level": "INFO", "propagate": False}},
 }
+# Uploads live here, but no URL serves this folder: files only leave through views
+# that check who is asking.
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -149,7 +157,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Cookies and headers. Session cookies are signed with HMAC using SECRET_KEY,
 # HttpOnly stops JavaScript reading them and SameSite helps against CSRF.
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_BROWSER_XSS_FILTER = True
 X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
@@ -162,7 +169,7 @@ SESSION_COOKIE_AGE = 15 * 60
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_ABSOLUTE_SECONDS = 8 * 60 * 60
 SECURE_REFERRER_POLICY = "no-referrer"
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB request limit, same as the upload limit
 
 # Live server only. HTTPS everywhere and HSTS (TLS, Lectures 7 and 8). DJANGO_HTTPS=0
 # is only for a server that has no certificate yet.
@@ -184,6 +191,8 @@ if not DEBUG:
     scheme = "https://" if HTTPS else "http://"
     CSRF_TRUSTED_ORIGINS = [scheme + h for h in ALLOWED_HOSTS if h not in ("127.0.0.1", "localhost")]
 
+# Content Security Policy: the browser only runs scripts and styles from this site,
+# so an injected <script> does nothing even if it gets past the other checks.
 CSP_HEADER = (
     "default-src 'self'; script-src 'self'; style-src 'self'; "
     "img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; "

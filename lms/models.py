@@ -1,3 +1,6 @@
+# Database tables for courses, coursework, grades, attendance, quizzes,
+# notifications and the audit log.
+
 import hashlib
 import os
 import uuid

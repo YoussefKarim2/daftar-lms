@@ -1,3 +1,5 @@
+# Role checks for views (RBAC). Record-level checks live in lms/access.py.
+
 from functools import wraps
 
 from django.core.exceptions import PermissionDenied

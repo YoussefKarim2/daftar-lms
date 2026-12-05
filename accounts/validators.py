@@ -1,3 +1,5 @@
+# Password rule: upper case, lower case, a digit and a symbol (length is set in settings).
+
 import re
 
 from django.core.exceptions import ValidationError

@@ -1,3 +1,5 @@
+# Web addresses for sign-up, sign-in, MFA, password change, users and privacy pages.
+
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 

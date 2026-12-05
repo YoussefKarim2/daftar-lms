@@ -1,0 +1,28 @@
+Daftar LMS - live requirements check, 5 December 2026
+Production layout: nginx + TLS 1.3 + gunicorn, DEBUG off. Script: tools/check_live.py
+
+PASS  M05-04       Security headers present  CSP, X-Frame-Options DENY, nosniff, no-referrer
+PASS  M07-01       HTTPS enforced with HSTS  max-age=31536000; includeSubDomains; preload
+PASS  M06-02       Cookie flags  __Host-, HttpOnly, Secure, SameSite=Strict, Path=/
+PASS  M01-06       Password alone does not open pages  /accounts/mfa/setup/
+PASS  M06-01       New session id after login + MFA  
+PASS  ASVS 8.2     Signed-in pages not cached  
+PASS  M01-03       IDOR: another student's grade refused  
+PASS  M01-02       Student kept out of gradebook, audit log, dashboard, search  
+PASS  M05-01       SQL injection payload blocked  
+PASS  M05-03       Script payload blocked  
+PASS  M06-05       Stolen session cookie refused on another device  
+PASS  M06-03       Access token is RS256 and short-lived  RS256, 600 s
+PASS  M06-03       Unsigned (alg none) token refused  
+PASS  M05-02       API rejects unexpected JSON fields  
+PASS  M06-04       Refresh token only in a __Host- cookie, not in the body  
+PASS  M06-04       Replayed refresh token refused  
+PASS  M06-06       Logout ends the access token at once  
+PASS  M08-02       Account locked after 5 wrong passwords  
+PASS  M08-02       Login page rate-limited (HTTP 429)  7 of 12 refused
+
+19 of 19 checks passed
+
+manage.py check --deploy: System check identified no issues (0 silenced).
+manage.py verify_audit:  Audit log intact: 405 events, last hash 5f15a6b786218b1b
+manage.py test:          Ran 102 tests, OK

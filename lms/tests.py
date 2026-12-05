@@ -1,3 +1,6 @@
+# Security tests, run with `python manage.py test`. Each class covers one area;
+# most tests act like an attacker and expect to be refused.
+
 import base64
 import hashlib
 import hmac

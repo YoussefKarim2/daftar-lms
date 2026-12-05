@@ -1,3 +1,6 @@
+# OWASP ZAP scans without signing in: `python zap_run.py baseline` or `active`.
+# Needs ZAP running on 127.0.0.1:8090 and the site on https://localhost:8443.
+
 import sys, time
 from zapv2 import ZAPv2
 

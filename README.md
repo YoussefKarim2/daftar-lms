@@ -45,8 +45,8 @@ Every account must use two-step login. On first sign-in you are asked to scan a 
 | `lms/audit.py`, `lms/management/commands/verify_audit.py` | Audit log with hash chain, chain check |
 | `lms/tests.py` | 102 security tests |
 | `deploy/` | `setup.sh` (live server), `backup.sh` (encrypted, restore-tested backups) |
-| `tools/` | Load test and OWASP ZAP scan / replay scripts |
-| `evidence/` | Scan logs and test results used in the report |
+| `tools/` | `check_live.py` (checks the running site against the requirements), load test, OWASP ZAP scan and replay scripts |
+| `evidence/` | Scan logs and test results used in the report; `evidence/README.md` says what each file shows |
 
 For production, set `DJANGO_SECRET_KEY`, `DJANGO_FIELD_KEY`, `DJANGO_DEBUG=0` and `DJANGO_ALLOWED_HOSTS` (see `.env.example`).
 
@@ -109,6 +109,7 @@ Full scan output: `evidence/04_vulnerability_scans.txt`.
 | OWASP ZAP 2.16 | Baseline, active and signed-in scans of the production layout | 3 issues found and fixed; final scans 0 High, Medium or Low |
 | Replay scripts (`tools/zap/replay.py`) | IDOR, stolen cookie, cross-course API read, refresh-token reuse | All refused and logged |
 | ClamAV | Real daemon scanning clean and EICAR test files | EICAR quarantined, also inside a .docx |
+| Live checklist (`tools/check_live.py`) | 19 requirement checks against the running site (headers, cookies, MFA, IDOR, injection, tokens, lockout) | 19 of 19 pass |
 | Load test (`tools/load_baseline.py`) | 500 users at once through nginx and TLS | API median 280 ms, slowest page 1.96 s |
 | SQLMap | Automated SQL injection scanner (Lab 7.1) | Baseline injectable, 15 tables listed; hardened not injectable, WAF detected |
 | Nikto | Web server vulnerability scanner (Labs 2.1, 4) | Hardened: 6,544 checks, 0 vulnerabilities |

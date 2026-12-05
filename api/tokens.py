@@ -1,3 +1,6 @@
+# Creates and checks API tokens: RS256 access tokens (10 minutes) and rotating
+# refresh tokens (SRS M06-03, M06-04).
+
 import hashlib
 import secrets
 import uuid

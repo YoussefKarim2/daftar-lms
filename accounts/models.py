@@ -1,3 +1,5 @@
+# User accounts with a role, plus MFA recovery codes and GDPR erasure requests.
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 

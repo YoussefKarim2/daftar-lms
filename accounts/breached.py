@@ -1,3 +1,5 @@
+# Refuses passwords that appear in known data breaches (SRS M01-05).
+
 import hashlib
 import logging
 from urllib.request import Request, urlopen

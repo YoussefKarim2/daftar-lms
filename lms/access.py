@@ -1,3 +1,5 @@
+# Record-level access checks shared by every course page (anti-IDOR, SRS M01-03).
+
 from django.core.exceptions import PermissionDenied
 
 from accounts.models import User

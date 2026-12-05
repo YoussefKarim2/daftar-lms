@@ -1,3 +1,5 @@
+# Sign-up and role forms. Validation runs on the server, whatever the browser sends.
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 

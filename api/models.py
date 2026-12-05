@@ -1,3 +1,5 @@
+# Refresh tokens (stored hashed, grouped in families) and revoked access-token ids.
+
 from django.conf import settings
 from django.db import models
 
