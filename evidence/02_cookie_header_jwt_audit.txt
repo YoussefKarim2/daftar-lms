@@ -1,0 +1,27 @@
+Daftar LMS - cookie, header and JWT audit (SRS M05-04, M06-01 to M06-04), 5 December 2026
+Production layout (nginx + TLS + gunicorn, DEBUG off). Token values cut to 8 characters.
+
+GET /accounts/login/  -> 200
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Cross-Origin-Opener-Policy: same-origin
+  Set-Cookie: ['__Host-csrftoken=j2F6LXyF...; expires=Sat, 04 Dec 2027 21:05:26 GMT; HttpOnly; Max-Age=31449600; Path=/; SameSite=Strict; Secure']
+
+POST /accounts/login/ (correct password) -> 302 /
+  Set-Cookie: __Host-csrftoken=GkvsWtKo...; expires=Sat, 04 Dec 2027 21:05:27 GMT; HttpOnly; Max-Age=31449600; Path=/; SameSite=Strict; Secure
+  Set-Cookie: __Host-sessionid=5o6w5knf...; HttpOnly; Path=/; SameSite=Strict; Secure
+
+After MFA the session id is replaced (fixation defence):
+  Set-Cookie: __Host-csrftoken=GkvsWtKo...; expires=Sat, 04 Dec 2027 21:05:28 GMT; HttpOnly; Max-Age=31449600; Path=/; SameSite=Strict; Secure
+  Set-Cookie: __Host-sessionid=cq959fhf...; HttpOnly; Path=/; SameSite=Strict; Secure
+  Cache-Control on signed-in page: no-store
+
+POST /api/auth/token/ -> 200
+  Set-Cookie: __Host-refresh_token=M5qW9XW9...; expires=Sun, 06 Dec 2026 05:05:28 GMT; HttpOnly; Max-Age=28800; Path=/; SameSite=Strict; Secure
+  JWT header: {'alg': 'RS256', 'typ': 'JWT'}
+  JWT claims: {'iss': 'daftar', 'aud': 'daftar-api', 'sub': '8', 'role': 'student', 'iat': 1796504728, 'nbf': 1796504728, 'exp': 1796505328, 'jti': '96441359-e21a-470e-b096-ce11f7922261', 'pwd': '6b32a2e38bcf0c3c'}  lifetime: 600 s
+  Response body keys: ['access_token', 'token_type', 'expires_in'] (refresh token is only in the cookie)
