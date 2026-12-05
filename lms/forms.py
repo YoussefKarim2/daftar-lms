@@ -5,6 +5,7 @@ from django.core.files.uploadedfile import UploadedFile
 
 from accounts.models import User
 
+from . import antivirus
 from .models import Announcement, Assignment, AttendanceSession, Course, Grade, Material, Question, Quiz, Submission
 
 # Input validation follows the OWASP cheat sheet: allow-list what is accepted
@@ -17,6 +18,8 @@ MAGIC_BYTES = {
     ".png": b"\x89PNG\r\n\x1a\n",
     ".jpg": b"\xff\xd8\xff",
     ".jpeg": b"\xff\xd8\xff",
+    ".docx": b"PK\x03\x04",  # Word files are zip archives
+    ".zip": b"PK\x03\x04",
 }
 
 
@@ -42,9 +45,17 @@ def check_upload(upload):
         if b"\x00" in head:
             raise forms.ValidationError("That .txt file is not plain text.")
     elif extension not in MAGIC_BYTES:
-        raise forms.ValidationError("Allowed types: PDF, PNG, JPEG, TXT.")
+        raise forms.ValidationError("Allowed types: PDF, DOCX, ZIP, PNG, JPEG, TXT.")
     elif not head.startswith(MAGIC_BYTES[extension]):
         raise forms.ValidationError(f"The file's contents do not match a {extension} file.")
+    try:
+        signature = antivirus.scan(upload)
+    except antivirus.ScannerUnavailable:
+        # Fail closed: no file reaches a teacher without a scan.
+        raise forms.ValidationError("The virus scanner is not available. Try again in a few minutes.")
+    if signature:
+        antivirus.quarantine(upload, signature)
+        raise forms.ValidationError("This file contains malware and has been quarantined.")
     return upload
 
 

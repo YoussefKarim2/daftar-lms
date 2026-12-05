@@ -47,7 +47,7 @@
     <form method="post" enctype="multipart/form-data" class="form">
       {% csrf_token %}
       {{ form.as_p }}
-      <p class="muted small">PDF, PNG, JPEG or TXT, up to 10 MB.</p>
+      <p class="muted small">PDF, Word (.docx), ZIP, PNG, JPEG or TXT, up to 10 MB. Files are virus-scanned.</p>
       <button type="submit" class="btn btn-primary">Submit</button>
     </form>
   </div>

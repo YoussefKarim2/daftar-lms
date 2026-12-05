@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts import mfa
 from accounts.middleware import device_fingerprint
 from accounts.models import User
-from accounts.views import LOCKOUT_THRESHOLD, recent_failures
+from accounts.views import is_locked
 from lms.access import teaches
 from lms.audit import client_ip, record
 from lms.models import Course, Grade, LoginAttempt
@@ -71,9 +71,9 @@ def token(request):
     except ValueError as exc:
         return error(str(exc), 400)
     ip = client_ip(request)
-    if recent_failures(data["username"], ip) >= LOCKOUT_THRESHOLD:
+    if is_locked(data["username"], ip):
         record(request, "api_login_locked", data["username"])
-        return error("Too many failed attempts. Try again in 15 minutes.", 429)
+        return error("Too many failed attempts. Try again later.", 429)
     user = authenticate(request, username=data["username"], password=data["password"])
     if user is None or not user.mfa_enabled or not mfa.verify(user, data["otp"]):
         LoginAttempt.objects.create(username=data["username"], ip_address=ip)
@@ -126,6 +126,8 @@ def bearer_user(request):
     user = User.objects.filter(pk=claims["sub"], is_active=True).first()
     if user is None:
         raise jwt.InvalidTokenError("unknown user")
+    if claims.get("pwd") != user.get_session_auth_hash()[:16]:
+        raise jwt.InvalidTokenError("password changed since this token was issued")
     return user, claims
 
 

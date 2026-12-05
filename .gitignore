@@ -6,3 +6,4 @@ media/
 staticfiles/
 keys/
 logs/
+quarantine/

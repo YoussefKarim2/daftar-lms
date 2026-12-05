@@ -43,6 +43,8 @@
 
     <a href="{% url 'my_data' %}">
       <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>My data</a>
+    <a href="{% url 'password_change' %}">
+      <svg viewBox="0 0 24 24"><path d="M6 11h12v10H6zM9 11V7a3 3 0 0 1 6 0v4"/></svg>Change password</a>
 
     {% if user.role == "admin" %}
     <p class="sidenav-label">Site administration</p>

@@ -16,13 +16,13 @@ echo "Public IP: $IP, site name: $HOST"
 
 echo "1/7 Installing packages"
 sudo apt-get update -y
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv nginx certbot python3-certbot-nginx iptables-persistent rsync
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv nginx certbot python3-certbot-nginx iptables-persistent rsync clamav-daemon clamav-freshclam gnupg sqlite3
 
 echo "2/7 Copying the code to $APP"
 id daftar >/dev/null 2>&1 || sudo useradd --system --home "$APP" --shell /usr/sbin/nologin daftar
 sudo mkdir -p "$APP"
 sudo rsync -a --delete --exclude .venv --exclude .env --exclude db.sqlite3 --exclude media --exclude staticfiles \
-    --exclude '*.whl' --exclude __pycache__ --exclude keys "$SRC/" "$APP/"
+    --exclude '*.whl' --exclude __pycache__ --exclude keys --exclude logs --exclude quarantine --exclude backups "$SRC/" "$APP/"
 
 echo "3/7 Python packages"
 [ -d "$APP/.venv" ] || sudo python3 -m venv "$APP/.venv"
@@ -43,6 +43,7 @@ DJANGO_BEHIND_PROXY=1
 DJANGO_ALLOWED_HOSTS=$HOST,$IP
 DJANGO_JWT_KEY_FILE=$APP/keys/jwt_private.pem
 DJANGO_PWNED_CHECK=1
+DJANGO_CLAMAV_SOCKET=/var/run/clamav/clamd.ctl
 DEMO_PASSWORD=$DEMOPW
 ENV
 fi
@@ -55,6 +56,18 @@ run() { sudo -u daftar bash -c "set -a; . $APP/.env; set +a; cd $APP; .venv/bin/
 run migrate --noinput
 run collectstatic --noinput
 run 'seed_demo --password "$DEMO_PASSWORD"'
+
+# Virus scanner for uploads: fetch signatures, then start the daemon.
+sudo systemctl enable --now clamav-freshclam
+sudo systemctl enable --now clamav-daemon || echo "clamd did not start yet; it starts once freshclam has the signatures"
+
+# Daily encrypted backup at 02:17, with its own passphrase outside the app folder.
+sudo mkdir -p /etc/daftar
+[ -f /etc/daftar/backup.pass ] || sudo sh -c 'head -c 32 /dev/urandom | base64 > /etc/daftar/backup.pass'
+sudo chmod 600 /etc/daftar/backup.pass
+echo "17 2 * * * root APP=$APP $APP/deploy/backup.sh >> /var/log/daftar-backup.log 2>&1" | sudo tee /etc/cron.d/daftar-backup >/dev/null
+sudo APP="$APP" "$APP/deploy/backup.sh"
+echo "Copy /etc/daftar/backup.pass somewhere safe off this server; without it the backups cannot be opened."
 
 echo "5/7 App server (gunicorn) as a service"
 sudo tee /etc/systemd/system/daftar.service >/dev/null <<UNIT

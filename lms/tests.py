@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from api import tokens
+from api.models import RefreshToken
 from accounts.middleware import RateLimitMiddleware
 from lms.audit import client_ip
 from lms.models import (
@@ -84,6 +85,13 @@ class SecurityControlTests(TestCase):
         sign_in(self.client, "bart")
         self.assertEqual(self.client.get(f"/courses/{self.course.id}/gradebook/").status_code, 403)
 
+    def test_teacher_only_finds_own_students(self):
+        User.objects.create_user("krabappel", password=PASSWORD, role=User.INSTRUCTOR, university_id="T9")
+        sign_in(self.client, "krabappel")
+        self.assertNotContains(self.client.get("/students/search/", {"q": "Simpson"}), "lisa@simpsons-university.example")
+        sign_in(self.client, "skinner")
+        self.assertContains(self.client.get("/students/search/", {"q": "Simpson"}), "lisa@simpsons-university.example")
+
     def test_student_cannot_search(self):
         sign_in(self.client, "bart")
         self.assertEqual(self.client.get("/students/search/", {"q": "Simpson"}).status_code, 403)
@@ -114,6 +122,24 @@ class SecurityControlTests(TestCase):
             self.client.post("/accounts/login/", {"username": "bart", "password": "wrong"})
         locked = self.client.post("/accounts/login/", {"username": "bart", "password": "wrong"})
         self.assertContains(locked, "Too many failed")
+
+    def test_lockout_follows_account_across_addresses(self):
+        for n in range(5):
+            self.client.post("/accounts/login/", {"username": "bart", "password": "wrong"}, REMOTE_ADDR=f"10.0.{n}.1")
+        locked = self.client.post("/accounts/login/", {"username": "bart", "password": PASSWORD}, REMOTE_ADDR="10.9.9.9")
+        self.assertContains(locked, "Too many failed")
+
+    def test_password_spraying_from_one_address_is_locked(self):
+        for n in range(5):
+            self.client.post("/accounts/login/", {"username": f"guess{n}", "password": "wrong"})
+        locked = self.client.post("/accounts/login/", {"username": "bart", "password": PASSWORD})
+        self.assertContains(locked, "Too many failed")
+
+    def test_lockout_window_doubles(self):
+        from accounts.views import lockout_window
+        from lms.models import LoginAttempt
+        LoginAttempt.objects.bulk_create(LoginAttempt(username="bart", ip_address="10.0.0.1") for _ in range(10))
+        self.assertEqual(lockout_window("bart", "10.0.0.2"), timedelta(minutes=30))
 
     def test_weak_password_rejected(self):
         response = self.client.post(
@@ -583,6 +609,16 @@ class TokenApiTests(TestCase):
         self.client.post("/api/auth/logout/", HTTP_AUTHORIZATION=f"Bearer {token}", **self.UA)
         self.assertEqual(self.get("/api/me/", token).status_code, 401)
 
+    def test_password_change_ends_tokens_at_once(self):
+        token = self.login().json()["access_token"]
+        self.assertEqual(self.get("/api/me/", token).status_code, 200)
+        browser = Client()
+        sign_in(browser, "lisa")
+        new = "Another-Strong-Pass-42!"
+        browser.post("/accounts/password/", {"old_password": PASSWORD, "new_password1": new, "new_password2": new})
+        self.assertEqual(self.get("/api/me/", token).status_code, 401)
+        self.assertFalse(RefreshToken.objects.filter(user=self.lisa, revoked=False).exists())
+
     def test_refresh_needs_client_header(self):
         self.login()
         self.assertEqual(self.client.post("/api/auth/refresh/").status_code, 400)
@@ -856,6 +892,16 @@ class PrivacyAndAuditTests(TestCase):
         self.assertEqual((self.bart.email, self.bart.national_id, self.bart.is_active), ("", "", False))
         self.assertEqual(Grade.objects.get(student=self.bart).score, 72)  # record kept
 
+    def test_audit_hash_chain_detects_a_database_edit(self):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        for n in range(3):
+            AuditEvent.objects.create(action=f"event_{n}")
+        call_command("verify_audit", stdout=open(os.devnull, "w"))
+        AuditEvent.objects.filter(action="event_1").update(detail="changed by hand")  # bypasses save()
+        with self.assertRaisesMessage(CommandError, "broken at event"):
+            call_command("verify_audit", stdout=open(os.devnull, "w"))
+
     def test_audit_events_cannot_be_changed_or_deleted(self):
         event = AuditEvent.objects.create(action="test")
         event.detail = "edited"
@@ -863,6 +909,16 @@ class PrivacyAndAuditTests(TestCase):
             event.save()
         with self.assertRaises(PermissionError):
             event.delete()
+
+    def test_dashboard_shows_backup_status(self):
+        from pathlib import Path
+        status = Path(tempfile.mkdtemp()) / "backup_status"
+        status.write_text(timezone.now().strftime("%Y%m%d-%H%M") + " " + "a" * 64)
+        sign_in(self.client, "admin1")
+        with self.settings(BACKUP_STATUS_FILE=status):
+            self.assertTrue(self.client.get("/security/").context["backup"]["ok"])
+        with self.settings(BACKUP_STATUS_FILE=status.with_name("missing")):
+            self.assertFalse(self.client.get("/security/").context["backup"]["ok"])
 
     def test_signed_in_pages_are_not_cached(self):
         sign_in(self.client, "bart")
@@ -877,3 +933,70 @@ class PrivacyAndAuditTests(TestCase):
         sign_in(self.client, "admin1")
         response = self.client.get("/security/")
         self.assertEqual(response.context["counts"]["rbac_denials"], 2)
+
+
+EICAR = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+
+
+class FakeClamd:
+    # A tiny stand-in for clamd on a unix socket: says FOUND when it sees the EICAR string.
+    def __init__(self, path):
+        import socket, threading
+        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.server.bind(path)
+        self.server.listen(5)
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self):
+        import struct
+        while True:
+            conn, _ = self.server.accept()
+            with conn:
+                self.read(conn, len(b"zINSTREAM\0"))
+                body = b""
+                while True:
+                    size = struct.unpack("!L", self.read(conn, 4))[0]
+                    if size == 0:
+                        break
+                    body += self.read(conn, size)
+                found = b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE" in body
+                conn.sendall(b"stream: Eicar-Signature FOUND\0" if found else b"stream: OK\0")
+
+    @staticmethod
+    def read(conn, size):
+        data = b""
+        while len(data) < size:
+            data += conn.recv(size - len(data))
+        return data
+
+
+class AntivirusTests(SimpleTestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.sock = os.path.join(self.tmp, "clamd.sock")
+        FakeClamd(self.sock)
+
+    def check(self, name, data):
+        from lms.forms import check_upload
+        return check_upload(SimpleUploadedFile(name, data))
+
+    def test_clean_file_passes_and_infected_file_is_quarantined(self):
+        from django import forms
+        from pathlib import Path
+        with self.settings(CLAMAV_SOCKET=self.sock, QUARANTINE_DIR=Path(self.tmp) / "q"):
+            self.check("notes.txt", b"lecture notes")
+            with self.assertRaisesMessage(forms.ValidationError, "quarantined"):
+                self.check("essay.txt", EICAR)
+            self.assertEqual(len(list((Path(self.tmp) / "q").iterdir())), 1)
+
+    def test_upload_refused_when_scanner_is_down(self):
+        from django import forms
+        with self.settings(CLAMAV_SOCKET=os.path.join(self.tmp, "missing.sock")):
+            with self.assertRaisesMessage(forms.ValidationError, "not available"):
+                self.check("notes.txt", b"lecture notes")
+
+    def test_docx_needs_zip_signature(self):
+        from django import forms
+        self.check("essay.docx", b"PK\x03\x04 word document")
+        with self.assertRaises(forms.ValidationError):
+            self.check("essay.docx", b"MZ not a word file")

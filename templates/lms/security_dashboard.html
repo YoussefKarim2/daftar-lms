@@ -9,6 +9,7 @@
   <div class="stat"><b>{{ counts.rbac_denials }}</b><span>Access denied (403)</span></div>
   <div class="stat"><b>{{ counts.waf_blocks }}</b><span>WAF blocks</span></div>
 </div>
+<p class="flash {% if backup.ok %}success{% else %}warning{% endif %}">{{ backup.text }}{% if not backup.ok %} The RPO is 24 hours, so check the backup job.{% endif %}</p>
 <h2>Addresses with the most denied events</h2>
 <table>
   <tr><th>IP address</th><th>Denied events</th></tr>

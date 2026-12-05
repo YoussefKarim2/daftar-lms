@@ -13,5 +13,6 @@ urlpatterns = [
     path("users/", views.user_list, name="user_list"),
     path("users/<int:user_id>/", views.user_edit, name="user_edit"),
     path("my-data/", privacy.my_data, name="my_data"),
+    path("password/", views.PasswordChange.as_view(), name="password_change"),
     path("erasure-requests/", privacy.erasure_requests, name="erasure_requests"),
 ]

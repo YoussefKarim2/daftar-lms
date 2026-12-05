@@ -1,4 +1,4 @@
-import sys, time
+import time
 from zapv2 import ZAPv2
 from login import login, UA, BASE
 

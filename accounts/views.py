@@ -5,8 +5,10 @@ from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse_lazy
 from django.utils import timezone
 
+from api.models import RefreshToken
 from lms.audit import client_ip, record
 from lms.models import LoginAttempt
 from lms.notify import notify
@@ -75,11 +77,23 @@ PORTAL_ROLES = {
 }
 
 
-def recent_failures(username, ip):
-    since = timezone.now() - LOCKOUT_WINDOW
-    return LoginAttempt.objects.filter(
-        username=username, ip_address=ip, successful=False, created_at__gte=since
-    ).count()
+def failures(username, ip, span):
+    # Counted per account and per address (SRS M08-02). Per account stops one guesser
+    # rotating addresses; per address stops one machine spraying many usernames.
+    since = timezone.now() - span
+    recent = LoginAttempt.objects.filter(successful=False, created_at__gte=since)
+    return max(recent.filter(username=username).count(), recent.filter(ip_address=ip).count())
+
+
+def lockout_window(username, ip):
+    # Exponential backoff: each full set of 5 failures in the last day doubles
+    # the window, 15 minutes, then 30, 60 and so on, capped at 24 hours.
+    rounds = max(failures(username, ip, timedelta(days=1)) // LOCKOUT_THRESHOLD, 1)
+    return min(LOCKOUT_WINDOW * 2 ** (rounds - 1), timedelta(days=1))
+
+
+def is_locked(username, ip):
+    return failures(username, ip, lockout_window(username, ip)) >= LOCKOUT_THRESHOLD
 
 
 class ThrottledLoginView(auth_views.LoginView):
@@ -89,9 +103,9 @@ class ThrottledLoginView(auth_views.LoginView):
 
     def post(self, request, *args, **kwargs):
         username = request.POST.get("username", "")
-        if recent_failures(username, client_ip(request)) >= LOCKOUT_THRESHOLD:
+        if is_locked(username, client_ip(request)):
             record(request, "login_locked", username)
-            locked = "Too many failed attempts. Try again in 15 minutes."
+            locked = "Too many failed attempts. Try again later."
             return self.render_to_response(self.get_context_data(form=self.get_form(), locked=locked))
         return super().post(request, *args, **kwargs)
 
@@ -155,6 +169,21 @@ def mfa_challenge(request):
         record(request, "mfa_fail", request.user.username)
         messages.error(request, "Incorrect code.")
     return render(request, "accounts/mfa_challenge.html")
+
+
+class PasswordChange(auth_views.PasswordChangeView):
+    # Django's form checks the old password and runs the same validators as sign-up.
+    # Django ends the user's other browser sessions by itself; API refresh tokens are
+    # revoked here, and access tokens stop working because their "pwd" claim no longer matches.
+    template_name = "accounts/password_change.html"
+    success_url = reverse_lazy("dashboard")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        RefreshToken.objects.filter(user=self.request.user, revoked=False).update(revoked=True)
+        record(self.request, "password_changed", self.request.user.username)
+        messages.success(self.request, "Password changed. You have been signed out everywhere else.")
+        return response
 
 
 # User management, admins only

@@ -27,6 +27,9 @@ JWT_PRIVATE_KEY_FILE = os.environ.get("DJANGO_JWT_KEY_FILE", str(BASE_DIR / "key
 JWT_MAKE_DEV_KEY = DEBUG
 REFRESH_COOKIE_NAME = "refresh_token"
 PWNED_CHECK = os.environ.get("DJANGO_PWNED_CHECK", "0") == "1"
+CLAMAV_SOCKET = os.environ.get("DJANGO_CLAMAV_SOCKET", "")  # e.g. /var/run/clamav/clamd.ctl
+QUARANTINE_DIR = BASE_DIR / "quarantine"
+BACKUP_STATUS_FILE = BASE_DIR / "logs" / "backup_status"  # written by deploy/backup.sh
 
 INSTALLED_APPS = [
     "django.contrib.auth",

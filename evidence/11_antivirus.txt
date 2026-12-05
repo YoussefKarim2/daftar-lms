@@ -1,0 +1,20 @@
+Daftar LMS - upload virus scanning with ClamAV (SRS M02-04), 5 December 2026
+clamd 1.5.4 on a unix socket. The official signature download (freshclam) is blocked on this test
+machine, so one body signature for the EICAR test string was loaded from a local .ndb file.
+On the server, deploy/setup.sh installs clamav-daemon and runs freshclam for the full database.
+
+check_upload() result for each file:
+
+clean.txt -> accepted
+essay.txt -> This file contains malware and has been quarantined.
+essay.docx -> This file contains malware and has been quarantined.
+
+clamd stopped, notes.txt -> The virus scanner is not available. Try again in a few minutes.
+
+clamd log:
+instream(local): Eicar-Test-Signature.UNOFFICIAL FOUND
+instream(local): Eicar-Test-Signature.UNOFFICIAL FOUND
+
+Infected files are copied to quarantine/ under a random name (outside the web root, never served)
+and the upload is refused. If clamd is down the upload is refused too (fail closed).
+Automated tests: AntivirusTests in lms/tests.py (fake clamd on a unix socket).

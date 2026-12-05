@@ -1,6 +1,8 @@
 import csv
-from datetime import timedelta
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.sessions.models import Session
@@ -113,9 +115,11 @@ def student_search(request):
     query = request.GET.get("q", "").strip()
     results = []
     if query:
-        results = User.objects.filter(role=User.STUDENT, last_name__icontains=query).values_list(
-            "university_id", "first_name", "last_name", "email"
-        )
+        students = User.objects.filter(role=User.STUDENT, last_name__icontains=query)
+        if request.user.role != User.ADMIN:
+            # Teachers only find students on their own courses (SRS M01-04).
+            students = students.filter(enrolments__course__instructor=request.user).distinct()
+        results = students.values_list("university_id", "first_name", "last_name", "email")
     return render(request, "lms/student_search.html", {"query": query, "results": results})
 
 
@@ -143,4 +147,17 @@ def security_dashboard(request):
         .values("ip_address").annotate(total=Count("id")).order_by("-total")[:5]
     )
     denied = recent.filter(outcome="denied").select_related("actor")[:15]
-    return render(request, "lms/security_dashboard.html", {"counts": counts, "top_ips": top_ips, "denied": denied})
+    return render(request, "lms/security_dashboard.html", {
+        "counts": counts, "top_ips": top_ips, "denied": denied, "backup": backup_status(),
+    })
+
+
+def backup_status():
+    # deploy/backup.sh writes "<UTC time> <sha256>" after each backup passes its restore test.
+    try:
+        stamp, digest = settings.BACKUP_STATUS_FILE.read_text().split()
+    except (OSError, ValueError):
+        return {"ok": False, "text": "No verified backup found."}
+    taken = datetime.strptime(stamp, "%Y%m%d-%H%M").replace(tzinfo=dt_timezone.utc)
+    hours = int((timezone.now() - taken).total_seconds() // 3600)
+    return {"ok": hours <= 24, "text": f"Last verified backup {hours} hours ago (sha256 {digest[:12]}...)."}

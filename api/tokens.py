@@ -46,6 +46,9 @@ def issue_access(user):
     claims = {
         "iss": ISSUER, "aud": AUDIENCE, "sub": str(user.id), "role": user.role,
         "iat": now, "nbf": now, "exp": now + timedelta(minutes=ACCESS_MINUTES), "jti": str(uuid.uuid4()),
+        # Changes when the password changes, so a reset ends every token at once (SRS M06-06).
+        # Same idea Django uses to end other sessions after a password change.
+        "pwd": user.get_session_auth_hash()[:16],
     }
     return jwt.encode(claims, private_key(), algorithm="RS256")
 

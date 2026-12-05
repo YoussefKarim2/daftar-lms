@@ -1,8 +1,9 @@
+import hashlib
 import os
 import uuid
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 
@@ -108,16 +109,28 @@ class AuditEvent(models.Model):
     outcome = models.CharField(max_length=10, default="success")
     detail = models.CharField(max_length=500, blank=True)
     ip_address = models.GenericIPAddressField(null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    # Hash chain: each event stores sha256(previous hash + its own fields). Editing or
+    # deleting a row directly in the database breaks every hash after it, and
+    # "manage.py verify_audit" reports where (tamper-evident log, SRS M10-01).
+    entry_hash = models.CharField(max_length=64, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
 
-    # Append-only (SRS M10-01): the app can add events but never edit or remove one.
+    def compute_hash(self, previous):
+        fields = [previous, self.created_at.isoformat(), str(self.actor_id), self.role, self.action,
+                  self.outcome, self.detail, str(self.ip_address)]
+        return hashlib.sha256("|".join(fields).encode()).hexdigest()
+
+    # Append-only: the app can add events but never edit or remove one.
     def save(self, *args, **kwargs):
         if self.pk:
             raise PermissionError("Audit events cannot be changed.")
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            last = AuditEvent.objects.select_for_update().order_by("-pk").first()
+            self.entry_hash = self.compute_hash(last.entry_hash if last else "")
+            super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         raise PermissionError("Audit events cannot be deleted.")
