@@ -33,5 +33,5 @@ def record(request, action, detail=""):
     log.info(json.dumps({
         "timestamp": event.created_at.isoformat(), "actor_id": user.id if user else None,
         "role": event.role, "action": action, "resource": detail[:200],
-        "ip": event.ip_address, "outcome": event.outcome,
+        "ip": event.ip_address, "outcome": event.outcome, "hash": event.entry_hash,
     }))

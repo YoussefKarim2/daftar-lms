@@ -11,3 +11,13 @@ status codes {200: 120, 429: 80}  p50 31 ms  p95 44 ms  max 46 ms
 3) Login page through nginx with limit_req (deploy/setup.sh). One shared counter, burst 5:
 http://127.0.0.1:8012/accounts/login/: 200 requests, 50 at once, 0.2s, 933 req/s
 status codes {200: 6, 429: 194}  p50 4 ms  p95 38 ms  max 205 ms
+
+4) 500 users at once (SRS M09-03 asks for 500 concurrent sessions, median API < 300 ms, page < 2.0 s).
+Through nginx with TLS, gunicorn 4 workers, on a 2-core test machine that also ran the 500 client threads.
+https://localhost:8443/accounts/register/: 5000 requests, 500 at once, 14.8s, 337 req/s
+status codes {200: 5000}  p50 834 ms  p95 1420 ms  max 1958 ms
+https://localhost:8443/api/me/grades/: 5000 requests, 500 at once, 13.0s, 385 req/s
+status codes {200: 5000}  p50 280 ms  p95 665 ms  max 1669 ms
+Result: no dropped connections; API median 280 ms (target < 300 ms); slowest page 1.96 s (target < 2.0 s).
+The margin on page loads is thin on 2 cores, so setup.sh now starts 2 x cores + 1 workers (9 on the
+4-core Oracle Ampere A1 shape). The test nginx needed worker_connections raised from its 512 default.

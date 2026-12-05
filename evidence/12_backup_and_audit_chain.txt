@@ -1,0 +1,33 @@
+Daftar LMS - encrypted backups (SRS M09-02) and tamper-evident audit log (SRS M10-01), 5 December 2026
+Run on the production-layout copy used for the ZAP scans.
+
+=== deploy/backup.sh ===
+Backup daftar-20261205-2056 verified
+-rw-r--r--  1 root root    79 Dec  5 22:56 last_verified
+daftar-20261205-2056.tar.gz.gpg: PGP symmetric key encrypted data - AES with 256-bit key salted & iterated - SHA512 .
+logs/backup_status: 20261205-2056 30ddf1424d9b0cca4cc6322542d6581c2a1892a0a7517d3d9f40af70767e881d
+
+Each run decrypts the new archive again and runs PRAGMA integrity_check on the restored database
+before it writes the status line the security dashboard shows.
+
+Wrong passphrase:   gpg: decryption failed: Bad session key
+Archive with 4 bytes changed:   gpg: WARNING: encrypted message has been manipulated!
+
+=== manage.py verify_audit (hash chain) ===
+$ python manage.py verify_audit
+Audit log intact: 364 events, last hash e81db1a70bcff53b
+
+1) Edit one row by hand:
+$ sqlite3 db.sqlite3 "UPDATE lms_auditevent SET detail='nothing to see' WHERE action='session_hijack_blocked'"
+$ python manage.py verify_audit
+CommandError: Audit log broken at event 348 (session_hijack_blocked, 2026-12-05 20:46).
+
+2) Delete a row in the middle:
+$ sqlite3 db.sqlite3 "DELETE FROM lms_auditevent WHERE action='session_hijack_blocked'"
+$ python manage.py verify_audit
+CommandError: Audit log broken at event 349 (api_token_issued, 2026-12-05 20:46).
+
+3) Delete the newest rows:
+$ sqlite3 db.sqlite3 "DELETE FROM lms_auditevent WHERE id > (SELECT MAX(id) - 3 FROM lms_auditevent)"
+$ python manage.py verify_audit
+CommandError: The newest event in audit.jsonl is missing from the database: rows were deleted from the end.

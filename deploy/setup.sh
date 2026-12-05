@@ -70,6 +70,7 @@ sudo APP="$APP" "$APP/deploy/backup.sh"
 echo "Copy /etc/daftar/backup.pass somewhere safe off this server; without it the backups cannot be opened."
 
 echo "5/7 App server (gunicorn) as a service"
+WORKERS=$(( $(nproc) * 2 + 1 ))  # gunicorn's rule of thumb; 9 on a 4-core Oracle A1 shape
 sudo tee /etc/systemd/system/daftar.service >/dev/null <<UNIT
 [Unit]
 Description=Daftar LMS
@@ -81,7 +82,7 @@ Group=www-data
 WorkingDirectory=$APP
 EnvironmentFile=$APP/.env
 RuntimeDirectory=daftar
-ExecStart=$APP/.venv/bin/gunicorn --workers 2 --umask 007 --bind unix:/run/daftar/daftar.sock config.wsgi:application
+ExecStart=$APP/.venv/bin/gunicorn --workers $WORKERS --umask 007 --bind unix:/run/daftar/daftar.sock config.wsgi:application
 Restart=always
 
 [Install]

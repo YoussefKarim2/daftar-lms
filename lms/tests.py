@@ -895,12 +895,14 @@ class PrivacyAndAuditTests(TestCase):
     def test_audit_hash_chain_detects_a_database_edit(self):
         from django.core.management import call_command
         from django.core.management.base import CommandError
+        from pathlib import Path
         for n in range(3):
             AuditEvent.objects.create(action=f"event_{n}")
-        call_command("verify_audit", stdout=open(os.devnull, "w"))
-        AuditEvent.objects.filter(action="event_1").update(detail="changed by hand")  # bypasses save()
-        with self.assertRaisesMessage(CommandError, "broken at event"):
+        with self.settings(AUDIT_JSONL=Path(tempfile.mkdtemp()) / "none.jsonl"):
             call_command("verify_audit", stdout=open(os.devnull, "w"))
+            AuditEvent.objects.filter(action="event_1").update(detail="changed by hand")  # bypasses save()
+            with self.assertRaisesMessage(CommandError, "broken at event"):
+                call_command("verify_audit", stdout=open(os.devnull, "w"))
 
     def test_audit_events_cannot_be_changed_or_deleted(self):
         event = AuditEvent.objects.create(action="test")

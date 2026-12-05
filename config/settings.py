@@ -128,11 +128,12 @@ STATIC_ROOT = BASE_DIR / "staticfiles"  # collectstatic copies files here for ng
 
 # Audit events also go to logs/audit.jsonl, one JSON object per line.
 (BASE_DIR / "logs").mkdir(exist_ok=True)
+AUDIT_JSONL = BASE_DIR / "logs" / "audit.jsonl"
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {"raw": {"format": "%(message)s"}},
-    "handlers": {"audit_file": {"class": "logging.FileHandler", "filename": BASE_DIR / "logs" / "audit.jsonl", "formatter": "raw"}},
+    "handlers": {"audit_file": {"class": "logging.FileHandler", "filename": AUDIT_JSONL, "formatter": "raw"}},
     "loggers": {"daftar.audit": {"handlers": ["audit_file"], "level": "INFO", "propagate": False}},
 }
 MEDIA_URL = "media/"
