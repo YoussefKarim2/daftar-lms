@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Puts Daftar live on a fresh Oracle Cloud Ubuntu server.
-# Run it from inside the unzipped daftar folder:
-#     bash deploy/setup.sh your@email.com
+# Production server configuration for Daftar on Ubuntu: nginx, TLS, host firewall,
+# gunicorn, ClamAV and encrypted backups (the settings in the report's Appendix B).
+# Run it from inside the daftar folder:
+#     bash deploy/setup.sh lms.example.ac.uk your@email.com
 # The email is only used by Let's Encrypt for certificate expiry notices.
 # Safe to run again after you upload a newer copy of the code.
 set -euo pipefail
 
-EMAIL="${1:?Usage: bash deploy/setup.sh your@email.com}"
+HOST="${1:?Usage: bash deploy/setup.sh <site name> <email>}"
+EMAIL="${2:?Usage: bash deploy/setup.sh <site name> <email>}"
 APP=/opt/daftar
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 
-IP="$(curl -s https://api.ipify.org || curl -s https://ifconfig.me)"
-HOST="${IP//./-}.sslip.io"   # free name that points at this IP, so we can get a certificate
-echo "Public IP: $IP, site name: $HOST"
+echo "Site name: $HOST"
 
 echo "1/7 Installing packages"
 sudo apt-get update -y
@@ -40,7 +40,7 @@ DJANGO_FIELD_KEY=$FIELDKEY
 DJANGO_DEBUG=0
 DJANGO_HTTPS=1
 DJANGO_BEHIND_PROXY=1
-DJANGO_ALLOWED_HOSTS=$HOST,$IP
+DJANGO_ALLOWED_HOSTS=$HOST
 DJANGO_JWT_KEY_FILE=$APP/keys/jwt_private.pem
 DJANGO_PWNED_CHECK=1
 DJANGO_CLAMAV_SOCKET=/var/run/clamav/clamd.ctl
@@ -70,7 +70,7 @@ sudo APP="$APP" "$APP/deploy/backup.sh"
 echo "Copy /etc/daftar/backup.pass somewhere safe off this server; without it the backups cannot be opened."
 
 echo "5/7 App server (gunicorn) as a service"
-WORKERS=$(( $(nproc) * 2 + 1 ))  # gunicorn's rule of thumb; 9 on a 4-core Oracle A1 shape
+WORKERS=$(( $(nproc) * 2 + 1 ))  # gunicorn's rule of thumb; 9 on a 4-core server
 sudo tee /etc/systemd/system/daftar.service >/dev/null <<UNIT
 [Unit]
 Description=Daftar LMS
@@ -100,7 +100,7 @@ limit_req_zone \$binary_remote_addr zone=signin:10m rate=30r/m;
 
 server {
     listen 80;
-    server_name $HOST $IP;
+    server_name $HOST;
     server_tokens off;
     client_max_body_size 11M;
 
@@ -135,7 +135,7 @@ sudo ln -sf /etc/nginx/sites-available/daftar /etc/nginx/sites-enabled/daftar
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t
 sudo systemctl reload nginx
-# Oracle's Ubuntu image rejects everything except SSH. Allow web traffic only (ports 80 and 443).
+# Default-deny host firewall: allow only web traffic (ports 80 and 443) in addition to SSH.
 if ! sudo iptables -C INPUT -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -j ACCEPT 2>/dev/null; then
     sudo iptables -I INPUT 1 -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -j ACCEPT
 fi
@@ -145,7 +145,7 @@ echo "7/7 HTTPS certificate from Let's Encrypt"
 if sudo certbot --nginx -d "$HOST" -m "$EMAIL" --agree-tos --non-interactive --redirect; then
     URL="https://$HOST"
 else
-    echo "Could not get a certificate yet (is port 80 open in the Oracle security list?). Running on plain HTTP for now."
+    echo "Could not get a certificate yet (is port 80 reachable from the internet?). Running on plain HTTP for now."
     sudo sed -i 's/^DJANGO_HTTPS=1/DJANGO_HTTPS=0/' "$APP/.env"
     sudo systemctl restart daftar
     URL="http://$HOST"

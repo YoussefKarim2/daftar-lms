@@ -5,7 +5,7 @@
 #   2. gpg encrypts it with AES-256 using a passphrase kept in /etc/daftar/backup.pass,
 #      which is not inside the backup and not in the app folder
 #   3. the archive is decrypted and listed again to prove it can be restored
-#   4. a copy goes to Oracle Object Storage when OCI_BUCKET is set; the bucket has a
+#   4. a copy goes to the cloud backup bucket when OCI_BUCKET is set; the bucket has a
 #      retention rule, so nobody (ransomware included) can delete or change it for 30 days
 set -euo pipefail
 

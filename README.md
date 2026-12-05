@@ -132,23 +132,6 @@ These belong to the network and are specified in section 3.3 of the report.
 
 ClamAV, nginx rate limiting and the encrypted backups are already set up by `deploy/setup.sh`.
 
-## Putting it online (Oracle Cloud Always Free)
+## Server configuration
 
-`deploy/setup.sh` turns a fresh Oracle Cloud Ubuntu server into a live Daftar site: nginx in front with a shared login rate limit, gunicorn running Django, a Let's Encrypt HTTPS certificate on a free `<your-ip>.sslip.io` name, the server firewall opened for ports 80 and 443 only, ClamAV for uploads, a nightly encrypted backup, a JWT signing key and random secrets in `/opt/daftar/.env`.
-
-1. In the Oracle console create a Compute instance: image **Ubuntu 24.04**, shape **VM.Standard.A1.Flex** (Always Free; give it at least 2 OCPU and 4 GB). The 1 GB E2.1.Micro shape is too small for the ClamAV virus scanner. Download the SSH private key it offers.
-2. Open the instance's subnet, then its **Default Security List**, and add an ingress rule: source `0.0.0.0/0`, TCP, destination ports `80,443`.
-3. On your Mac:
-   ```
-   chmod 400 ~/Downloads/ssh-key-*.key
-   scp -i ~/Downloads/ssh-key-*.key ~/Downloads/daftar/deliverables/daftar_lms_code.zip ubuntu@<PUBLIC-IP>:~
-   ssh -i ~/Downloads/ssh-key-*.key ubuntu@<PUBLIC-IP>
-   ```
-4. On the server:
-   ```
-   python3 -m zipfile -e daftar_lms_code.zip . && cd daftar
-   bash deploy/setup.sh you@example.com
-   ```
-5. The script ends by printing the site address (`https://<ip-with-dashes>.sslip.io`) and a new random password for the demo accounts. Copy `/etc/daftar/backup.pass` somewhere safe: without it the backups cannot be opened.
-
-To update the live site later, upload a new zip, unzip it over the old folder and run the same command again. Secrets and the database are kept.
+`deploy/setup.sh` holds the production settings the report cites in Appendix B: nginx with TLS and a shared login rate limit, a default-deny host firewall (ports 80 and 443 only), gunicorn, ClamAV for uploads, a nightly encrypted backup (`deploy/backup.sh`), a JWT signing key and random secrets in `/opt/daftar/.env`. Usage on an Ubuntu server: `bash deploy/setup.sh <site name> <email>`. Keep `/etc/daftar/backup.pass` somewhere safe off the server: without it the backups cannot be opened.

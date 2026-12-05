@@ -20,4 +20,4 @@ https://localhost:8443/api/me/grades/: 5000 requests, 500 at once, 13.0s, 385 re
 status codes {200: 5000}  p50 280 ms  p95 665 ms  max 1669 ms
 Result: no dropped connections; API median 280 ms (target < 300 ms); slowest page 1.96 s (target < 2.0 s).
 The margin on page loads is thin on 2 cores, so setup.sh now starts 2 x cores + 1 workers (9 on the
-4-core Oracle Ampere A1 shape). The test nginx needed worker_connections raised from its 512 default.
+4-core server). The test nginx needed worker_connections raised from its 512 default.
