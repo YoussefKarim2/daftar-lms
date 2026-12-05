@@ -9,7 +9,8 @@
     <form method="post" class="form">
       {% csrf_token %}
       <p><label for="code">6-digit code</label>
-      <input type="text" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></p>
+      <input type="text" id="code" name="code" pattern="[0-9]{6}|[0-9a-fA-F]{4}-[0-9a-fA-F]{4}" maxlength="9" autocomplete="one-time-code" required autofocus></p>
+      <p class="muted small">Lost your phone? Type one of your recovery codes (like 3f9a-07c2) instead.</p>
       <button type="submit" class="btn btn-primary btn-block">Verify</button>
     </form>
     <form method="post" action="{% url 'logout' %}" class="center">

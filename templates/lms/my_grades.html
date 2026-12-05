@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}My grades | Daftar LMS{% endblock %}
 {% block content %}
-<h1>My grades</h1>
+<div class="pagehead">
+  <h1>My grades</h1>
+  <a class="btn" href="{% url 'my_transcript' %}">Download transcript (CSV)</a>
+</div>
 <table>
   <tr><th>Course</th><th>Score</th><th></th></tr>
   {% for grade in grades %}

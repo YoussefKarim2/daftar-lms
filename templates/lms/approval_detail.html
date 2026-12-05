@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Approve {{ course.code }} | Daftar LMS{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div><p class="eyebrow"><a href="{% url 'approvals' %}">Grade approvals</a></p><h1>{{ course.code }} {{ course.title }}</h1>
+  <p class="muted">Marked by {{ course.instructor.get_full_name }}</p></div>
+  <div class="toolbar">
+    <form method="post">{% csrf_token %}
+      {% if waiting %}<button class="btn btn-primary" name="action" value="approve">Approve and lock {{ waiting }}</button>{% endif %}
+      {% if approved %}<button class="btn btn-primary" name="action" value="publish">Publish {{ approved }} to students</button>{% endif %}
+      {% if waiting or approved %}<button class="btn btn-secondary" name="action" value="return">Send back to teacher</button>{% endif %}
+    </form>
+  </div>
+</div>
+<table>
+  <tr><th>Student</th><th>Score</th><th>Feedback</th><th>Status</th><th>Approved by</th></tr>
+  {% for g in grades %}
+  <tr>
+    <td>{{ g.student.get_full_name }} <span class="muted">{{ g.student.university_id }}</span></td>
+    <td>{{ g.score }}</td>
+    <td>{{ g.feedback|default:"-" }}</td>
+    <td><span class="tag {% if g.status == 'published' %}tag-ok{% endif %}">{{ g.get_status_display }}</span></td>
+    <td>{{ g.approved_by.get_full_name|default:"-" }}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="5" class="muted">No submitted grades for this course.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

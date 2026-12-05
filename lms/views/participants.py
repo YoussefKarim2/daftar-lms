@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from accounts.models import User
 from accounts.permissions import staff_required
 
-from ..access import require_teacher
+from ..access import require_manager, teaches
 from ..audit import record
 from ..forms import AddStudentForm
 from ..models import AttendanceRecord, Course, Enrolment, Grade, QuizAttempt, Submission
@@ -15,7 +15,7 @@ from ..notify import notify
 @login_required
 @staff_required
 def participants(request, course_id):
-    course = require_teacher(request.user, get_object_or_404(Course, pk=course_id))
+    course = require_manager(request.user, get_object_or_404(Course, pk=course_id))
     form = AddStudentForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         student = User.objects.filter(
@@ -30,13 +30,16 @@ def participants(request, course_id):
             messages.success(request, f"{student.get_full_name()} added to {course.code}.")
             return redirect("participants", course_id=course.id)
     enrolments = course.enrolments.select_related("student").order_by("student__last_name")
-    return render(request, "lms/participants.html", {"course": course, "enrolments": enrolments, "form": form})
+    return render(request, "lms/participants.html", {
+        "course": course, "enrolments": enrolments, "form": form,
+        "is_teacher": teaches(request.user, course), "is_manager": True,
+    })
 
 
 @login_required
 @staff_required
 def participant_remove(request, course_id, student_id):
-    course = require_teacher(request.user, get_object_or_404(Course, pk=course_id))
+    course = require_manager(request.user, get_object_or_404(Course, pk=course_id))
     if request.method == "POST":
         removed, _ = Enrolment.objects.filter(course=course, student_id=student_id).delete()
         if removed:
@@ -53,7 +56,7 @@ def percent(part, whole):
 @staff_required
 def course_report(request, course_id):
     # One row per student: attendance, quiz average, assignments handed in, final grade.
-    course = require_teacher(request.user, get_object_or_404(Course, pk=course_id))
+    course = require_manager(request.user, get_object_or_404(Course, pk=course_id))
     sessions = course.sessions.count()
     assignments = course.assignments.count()
     rows = []
@@ -75,4 +78,5 @@ def course_report(request, course_id):
         })
     return render(request, "lms/course_report.html", {
         "course": course, "rows": rows, "sessions": sessions, "assignments": assignments,
+        "is_teacher": teaches(request.user, course), "is_manager": True,
     })

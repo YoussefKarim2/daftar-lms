@@ -1,6 +1,22 @@
+import os
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+
+
+def random_name(folder, filename):
+    # Stored under a random UUID name, so an uploader cannot pick or guess the path (M02-02).
+    return f"{folder}/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
+
+
+def material_path(instance, filename):
+    return random_name("materials", filename)
+
+
+def submission_path(instance, filename):
+    return random_name("submissions", filename)
 
 
 class Course(models.Model):
@@ -47,7 +63,7 @@ class Announcement(models.Model):
 class Material(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="materials")
     title = models.CharField(max_length=120)
-    file = models.FileField(upload_to="materials/")
+    file = models.FileField(upload_to=material_path)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
@@ -57,12 +73,25 @@ class Grade(models.Model):
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="grades"
     )
+    DRAFT, SUBMITTED, APPROVED, PUBLISHED = "draft", "submitted", "approved", "published"
+    STATUS = [(DRAFT, "Draft"), (SUBMITTED, "Submitted for approval"), (APPROVED, "Approved and locked"), (PUBLISHED, "Published")]
+
     score = models.DecimalField(max_digits=5, decimal_places=2)
     feedback = models.TextField(max_length=1000, blank=True)
     graded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="grades_given"
     )
+    status = models.CharField(max_length=10, choices=STATUS, default=DRAFT)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="grades_approved"
+    )
+    # Bumped on every save. A form carries the version it was opened with, so two
+    # people editing the same grade cannot silently overwrite each other (M03-04).
+    version = models.PositiveIntegerField(default=1)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def editable(self):
+        return self.status in (self.DRAFT, self.SUBMITTED)
 
     class Meta:
         constraints = [
@@ -74,13 +103,24 @@ class AuditEvent(models.Model):
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="audit_events"
     )
+    role = models.CharField(max_length=20, blank=True)
     action = models.CharField(max_length=60)
+    outcome = models.CharField(max_length=10, default="success")
     detail = models.CharField(max_length=500, blank=True)
     ip_address = models.GenericIPAddressField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
+
+    # Append-only (SRS M10-01): the app can add events but never edit or remove one.
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise PermissionError("Audit events cannot be changed.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("Audit events cannot be deleted.")
 
     def __str__(self):
         return f"{self.created_at:%Y-%m-%d %H:%M} {self.action}"
@@ -199,7 +239,7 @@ class Assignment(models.Model):
 class Submission(models.Model):
     assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="submissions")
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="submissions")
-    file = models.FileField(upload_to="submissions/", blank=True)
+    file = models.FileField(upload_to=submission_path, blank=True)
     text = models.TextField(max_length=4000, blank=True)
     submitted_at = models.DateTimeField(default=timezone.now)
     score = models.PositiveIntegerField(null=True, blank=True)

@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import views
+from . import privacy, views
 
 urlpatterns = [
     path("register/", views.register, name="register"),
@@ -12,4 +12,6 @@ urlpatterns = [
     path("mfa/challenge/", views.mfa_challenge, name="mfa_challenge"),
     path("users/", views.user_list, name="user_list"),
     path("users/<int:user_id>/", views.user_edit, name="user_edit"),
+    path("my-data/", privacy.my_data, name="my_data"),
+    path("erasure-requests/", privacy.erasure_requests, name="erasure_requests"),
 ]

@@ -331,3 +331,5 @@ input[type=file]::file-selector-button {
 .option:hover { border-color: #b9c4d0; background: #fafbfc; }
 .option:has(input:checked) { border-color: var(--nile); background: var(--nile-soft); }
 .blocked { border-top: 4px solid var(--bad); }
+.codes { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 1rem 0 1.4rem; }
+.codes code { display: block; text-align: center; font-size: 1.05rem; padding: 0.45rem; }

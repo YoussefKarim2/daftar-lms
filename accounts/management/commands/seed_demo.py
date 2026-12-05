@@ -27,6 +27,7 @@ PEOPLE = [
     ("krabappel", "Edna", "Krabappel", User.INSTRUCTOR, "T2002", "27809151234569"),
     ("frink", "John", "Frink", User.INSTRUCTOR, "T2003", "27702111234570"),
     ("hoover", "Elizabeth", "Hoover", User.INSTRUCTOR, "T2004", "27904221234571"),
+    ("chalmers", "Gary", "Chalmers", User.APPROVER, "H4001", "26812031234572"),
     ("bart", "Bart", "Simpson", User.STUDENT, "S3001", "30504011234561"),
     ("lisa", "Lisa", "Simpson", User.STUDENT, "S3002", "30705091234562"),
     ("milhouse", "Milhouse", "Van Houten", User.STUDENT, "S3003", "30506121234563"),
@@ -121,11 +122,22 @@ class Command(BaseCommand):
 
         Grade.objects.get_or_create(
             course=security, student=users["bart"],
-            defaults={"score": 52, "feedback": "Needs more evidence.", "graded_by": users["skinner"]},
+            defaults={"score": 52, "feedback": "Needs more evidence.", "graded_by": users["skinner"],
+                      "status": Grade.PUBLISHED, "approved_by": users["chalmers"]},
         )
         Grade.objects.get_or_create(
             course=security, student=users["lisa"],
-            defaults={"score": 91, "feedback": "Excellent risk analysis.", "graded_by": users["skinner"]},
+            defaults={"score": 91, "feedback": "Excellent risk analysis.", "graded_by": users["skinner"],
+                      "status": Grade.PUBLISHED, "approved_by": users["chalmers"]},
+        )
+        # One grade waiting for the Head of Department and one still a draft, for the approval demo.
+        Grade.objects.get_or_create(
+            course=courses["KH6001"], student=users["martin"],
+            defaults={"score": 78, "feedback": "Clear write-up.", "graded_by": users["frink"], "status": Grade.SUBMITTED},
+        )
+        Grade.objects.get_or_create(
+            course=courses["KH5010"], student=users["milhouse"],
+            defaults={"score": 64, "feedback": "Check your subnet masks.", "graded_by": users["krabappel"]},
         )
 
         quiz, made = Quiz.objects.get_or_create(

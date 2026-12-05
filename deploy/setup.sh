@@ -22,7 +22,7 @@ echo "2/7 Copying the code to $APP"
 id daftar >/dev/null 2>&1 || sudo useradd --system --home "$APP" --shell /usr/sbin/nologin daftar
 sudo mkdir -p "$APP"
 sudo rsync -a --delete --exclude .venv --exclude .env --exclude db.sqlite3 --exclude media --exclude staticfiles \
-    --exclude '*.whl' --exclude __pycache__ "$SRC/" "$APP/"
+    --exclude '*.whl' --exclude __pycache__ --exclude keys "$SRC/" "$APP/"
 
 echo "3/7 Python packages"
 [ -d "$APP/.venv" ] || sudo python3 -m venv "$APP/.venv"
@@ -41,11 +41,16 @@ DJANGO_DEBUG=0
 DJANGO_HTTPS=1
 DJANGO_BEHIND_PROXY=1
 DJANGO_ALLOWED_HOSTS=$HOST,$IP
+DJANGO_JWT_KEY_FILE=$APP/keys/jwt_private.pem
+DJANGO_PWNED_CHECK=1
 DEMO_PASSWORD=$DEMOPW
 ENV
 fi
+# RSA key that signs API tokens, readable only by the app user.
+sudo mkdir -p "$APP/keys"
+[ -f "$APP/keys/jwt_private.pem" ] || sudo openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$APP/keys/jwt_private.pem"
 sudo chown -R daftar:www-data "$APP"
-sudo chmod 600 "$APP/.env"
+sudo chmod 600 "$APP/.env" "$APP/keys/jwt_private.pem"
 run() { sudo -u daftar bash -c "set -a; . $APP/.env; set +a; cd $APP; .venv/bin/python manage.py $*"; }
 run migrate --noinput
 run collectstatic --noinput
@@ -75,6 +80,10 @@ sudo systemctl restart daftar
 
 echo "6/7 Web server (nginx) and the server firewall"
 sudo tee /etc/nginx/sites-available/daftar >/dev/null <<NGINX
+# One shared counter per client IP for the sign-in URLs. Django's own limiter keeps
+# a counter in each gunicorn worker, so with 4 workers it would allow 4 x 30 a minute.
+limit_req_zone \$binary_remote_addr zone=signin:10m rate=30r/m;
+
 server {
     listen 80;
     server_name $HOST $IP;
@@ -83,6 +92,15 @@ server {
 
     location /static/ { alias $APP/staticfiles/; }
     # No /media/ location on purpose: uploads are only served through Django's checked download views.
+
+    location ~ ^/(accounts/login|accounts/mfa/challenge|accounts/register/verify|api/auth)/ {
+        limit_req zone=signin burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://unix:/run/daftar/daftar.sock;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
 
     location / {
         proxy_pass http://unix:/run/daftar/daftar.sock;

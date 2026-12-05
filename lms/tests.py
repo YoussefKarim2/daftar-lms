@@ -1,18 +1,26 @@
+import base64
+import hashlib
+import hmac
+import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import timedelta
 
+import jwt
 import pyotp
+from cryptography.hazmat.primitives import serialization
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from accounts.models import User
+from api import tokens
 from accounts.middleware import RateLimitMiddleware
 from lms.audit import client_ip
 from lms.models import (
@@ -377,6 +385,209 @@ class LiveSettingsTests(SimpleTestCase):
         self.assertIn("DJANGO_FIELD_KEY", result.stderr)
 
 
+class SessionHijackTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("lisa", password=PASSWORD, role=User.STUDENT, university_id="S1")
+
+    def test_stolen_cookie_replayed_from_another_device_is_rejected(self):
+        sign_in(self.client, "lisa")
+        self.client.get("/", HTTP_USER_AGENT="Safari on Lisa's Mac", REMOTE_ADDR="41.33.10.5")
+        thief = Client()
+        thief.cookies[settings.SESSION_COOKIE_NAME] = self.client.cookies[settings.SESSION_COOKIE_NAME].value
+        response = thief.get("/", HTTP_USER_AGENT="curl/8.0", REMOTE_ADDR="185.220.101.4")
+        self.assertRedirects(response, "/accounts/login/", fetch_redirect_response=False)
+        self.assertTrue(AuditEvent.objects.filter(action="session_hijack_blocked").exists())
+        # The thief's replay also ends the session for good.
+        self.assertEqual(self.client.get("/", HTTP_USER_AGENT="Safari on Lisa's Mac", REMOTE_ADDR="41.33.10.5").status_code, 302)
+
+    def test_same_network_new_address_keeps_session(self):
+        sign_in(self.client, "lisa")
+        self.client.get("/", HTTP_USER_AGENT="Safari", REMOTE_ADDR="41.33.10.5")
+        self.assertEqual(self.client.get("/", HTTP_USER_AGENT="Safari", REMOTE_ADDR="41.33.10.77").status_code, 200)
+
+    def test_session_ends_after_eight_hours(self):
+        sign_in(self.client, "lisa")
+        self.client.get("/")
+        session = self.client.session
+        session["auth_at"] = int(time.time()) - 8 * 3600 - 1
+        session.save()
+        self.assertRedirects(self.client.get("/"), "/accounts/login/", fetch_redirect_response=False)
+
+    def test_new_session_id_after_second_factor(self):
+        self.user.mfa_enabled = True
+        self.user.mfa_secret = SECRET
+        self.user.save()
+        self.client.post("/accounts/login/", {"username": "lisa", "password": PASSWORD, "portal": "student"})
+        before = self.client.session.session_key
+        self.client.post("/accounts/mfa/challenge/", {"code": pyotp.TOTP(SECRET).now()})
+        self.assertNotEqual(self.client.session.session_key, before)
+
+    def test_cookie_flags(self):
+        response = self.client.post("/accounts/login/", {"username": "lisa", "password": PASSWORD, "portal": "student"})
+        cookie = response.cookies[settings.SESSION_COOKIE_NAME]
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Strict")
+        self.assertEqual(settings.SESSION_COOKIE_AGE, 900)
+
+
+class GradeApprovalTests(TestCase):
+    def setUp(self):
+        self.teacher = User.objects.create_user("t1", password=PASSWORD, role=User.INSTRUCTOR, university_id="T1")
+        self.boss = User.objects.create_user("hod", password=PASSWORD, role=User.APPROVER, university_id="H1")
+        self.admin = User.objects.create_user("root", password=PASSWORD, role=User.ADMIN, university_id="A1")
+        self.lisa = User.objects.create_user("lisa", password=PASSWORD, role=User.STUDENT, university_id="S1")
+        self.course = Course.objects.create(code="KH1", title="Test", instructor=self.teacher)
+        Enrolment.objects.create(course=self.course, student=self.lisa)
+        self.edit_url = f"/courses/{self.course.id}/gradebook/{self.lisa.id}/"
+
+    def enter_grade(self, score=70, version=0):
+        sign_in(self.client, "t1")
+        return self.client.post(self.edit_url, {"score": score, "feedback": "ok", "version": version})
+
+    def test_full_workflow_student_sees_grade_only_when_published(self):
+        self.enter_grade()
+        grade = Grade.objects.get(student=self.lisa)
+        self.assertEqual(grade.status, Grade.DRAFT)
+        self.client.post(f"/courses/{self.course.id}/gradebook/")
+        sign_in(self.client, "lisa")
+        self.assertNotContains(self.client.get("/grades/"), "KH1")
+        self.assertEqual(self.client.get(f"/grades/{grade.id}/").status_code, 403)
+        sign_in(self.client, "hod")
+        self.client.post(f"/approvals/{self.course.id}/", {"action": "approve"})
+        self.client.post(f"/approvals/{self.course.id}/", {"action": "publish"})
+        grade.refresh_from_db()
+        self.assertEqual((grade.status, grade.approved_by), (Grade.PUBLISHED, self.boss))
+        sign_in(self.client, "lisa")
+        self.assertContains(self.client.get("/grades/"), "KH1")
+        self.assertTrue(self.lisa.notifications.filter(message__contains="published").exists())
+
+    def test_admin_cannot_enter_approve_or_publish_grades(self):
+        sign_in(self.client, "root")
+        self.assertEqual(self.client.post(self.edit_url, {"score": 100, "version": 0}).status_code, 403)
+        self.assertEqual(self.client.get(f"/courses/{self.course.id}/gradebook/").status_code, 403)
+        self.assertEqual(self.client.post(f"/approvals/{self.course.id}/", {"action": "publish"}).status_code, 403)
+        self.assertFalse(Grade.objects.exists())
+
+    def test_teacher_cannot_approve_own_grades(self):
+        self.enter_grade()
+        self.assertEqual(self.client.post(f"/approvals/{self.course.id}/", {"action": "approve"}).status_code, 403)
+
+    def test_approved_grade_is_locked_for_teacher(self):
+        self.enter_grade()
+        Grade.objects.update(status=Grade.APPROVED)
+        self.enter_grade(score=99, version=1)
+        self.assertEqual(Grade.objects.get().score, 70)
+
+    def test_stale_edit_is_refused(self):
+        self.enter_grade()  # version becomes 1
+        self.enter_grade(score=80, version=1)  # version becomes 2
+        response = self.enter_grade(score=10, version=1)  # opened before the last save
+        self.assertContains(response, "Someone else changed this grade")
+        self.assertEqual(Grade.objects.get().score, 80)
+
+
+def hs256_by_hand(claims, secret):
+    # PyJWT refuses to sign HS256 with a PEM key, so an attacker would build it by hand.
+    def part(obj):
+        return base64.urlsafe_b64encode(json.dumps(obj).encode()).rstrip(b"=")
+    signing_input = part({"alg": "HS256", "typ": "JWT"}) + b"." + part(claims)
+    signature = base64.urlsafe_b64encode(hmac.new(secret, signing_input, hashlib.sha256).digest()).rstrip(b"=")
+    return (signing_input + b"." + signature).decode()
+
+
+class TokenApiTests(TestCase):
+    UA = {"HTTP_USER_AGENT": "DaftarApp/1.0", "REMOTE_ADDR": "41.33.10.5", "HTTP_X_DAFTAR_CLIENT": "1"}
+
+    def setUp(self):
+        self.teacher = User.objects.create_user("t1", password=PASSWORD, role=User.INSTRUCTOR, university_id="T1",
+                                                mfa_enabled=True, mfa_secret=SECRET)
+        self.lisa = User.objects.create_user("lisa", password=PASSWORD, role=User.STUDENT, university_id="S1",
+                                             mfa_enabled=True, mfa_secret=SECRET)
+        self.course = Course.objects.create(code="KH1", title="Test", instructor=self.teacher)
+        Grade.objects.create(course=self.course, student=self.lisa, score=88, graded_by=self.teacher, status=Grade.PUBLISHED)
+
+    def login(self, username="lisa", client=None, **extra):
+        client = client or self.client
+        body = json.dumps({"username": username, "password": PASSWORD, "otp": pyotp.TOTP(SECRET).now()})
+        return client.post("/api/auth/token/", body, content_type="application/json", **{**self.UA, **extra})
+
+    def get(self, url, token):
+        return self.client.get(url, HTTP_AUTHORIZATION=f"Bearer {token}", **self.UA)
+
+    def test_token_is_rs256_short_lived_with_required_claims(self):
+        response = self.login()
+        token = response.json()["access_token"]
+        self.assertEqual(jwt.get_unverified_header(token)["alg"], "RS256")
+        claims = jwt.decode(token, options={"verify_signature": False})
+        self.assertEqual(claims["exp"] - claims["iat"], 600)
+        self.assertTrue({"iss", "aud", "sub", "nbf", "jti"} <= set(claims))
+        cookie = response.cookies[settings.REFRESH_COOKIE_NAME]
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Strict")
+        self.assertNotIn("refresh", response.json())
+
+    def test_password_without_code_gets_no_token(self):
+        body = json.dumps({"username": "lisa", "password": PASSWORD, "otp": "000000"})
+        self.assertEqual(self.client.post("/api/auth/token/", body, content_type="application/json").status_code, 401)
+
+    def test_unexpected_fields_are_rejected(self):
+        body = json.dumps({"username": "lisa", "password": PASSWORD, "otp": "123456", "role": "admin"})
+        self.assertEqual(self.client.post("/api/auth/token/", body, content_type="application/json").status_code, 400)
+
+    def test_student_reads_only_own_published_grades(self):
+        token = self.login().json()["access_token"]
+        self.assertEqual(self.get("/api/me/grades/", token).json()["grades"][0]["score"], "88.00")
+
+    def test_idor_replay_on_course_grades_is_blocked(self):
+        token = self.login().json()["access_token"]
+        self.assertEqual(self.get(f"/api/courses/{self.course.id}/grades/", token).status_code, 403)
+        teacher_token = self.login("t1", client=Client()).json()["access_token"]
+        self.assertEqual(self.get(f"/api/courses/{self.course.id}/grades/", teacher_token).status_code, 200)
+
+    def test_forged_tokens_are_rejected(self):
+        good = jwt.decode(self.login().json()["access_token"], options={"verify_signature": False})
+        forged_role = {**good, "sub": str(self.teacher.id)}
+        public_pem = tokens.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+        attempts = [
+            jwt.encode(forged_role, None, algorithm="none"),
+            hs256_by_hand(forged_role, public_pem.encode()),  # algorithm confusion
+            jwt.encode({**good, "exp": int(time.time()) - 60}, tokens.private_key(), algorithm="RS256"),
+            jwt.encode({**good, "aud": "someone-else"}, tokens.private_key(), algorithm="RS256"),
+        ]
+        for token in attempts:
+            self.assertEqual(self.get("/api/me/", token).status_code, 401)
+
+    def test_refresh_rotates_and_reuse_kills_the_family(self):
+        self.login()
+        first = self.client.cookies[settings.REFRESH_COOKIE_NAME].value
+        self.assertEqual(self.client.post("/api/auth/refresh/", **self.UA).status_code, 200)
+        second = self.client.cookies[settings.REFRESH_COOKIE_NAME].value
+        self.assertNotEqual(first, second)
+        attacker = Client()
+        attacker.cookies[settings.REFRESH_COOKIE_NAME] = first
+        self.assertEqual(attacker.post("/api/auth/refresh/", **self.UA).status_code, 401)
+        self.assertEqual(self.client.post("/api/auth/refresh/", **self.UA).status_code, 401)
+        self.assertTrue(AuditEvent.objects.filter(action="refresh_reuse_detected").exists())
+
+    def test_refresh_from_another_device_is_refused(self):
+        self.login()
+        stolen = self.client.cookies[settings.REFRESH_COOKIE_NAME].value
+        thief = Client()
+        thief.cookies[settings.REFRESH_COOKIE_NAME] = stolen
+        response = thief.post("/api/auth/refresh/", HTTP_USER_AGENT="curl/8.0", REMOTE_ADDR="185.220.101.4", HTTP_X_DAFTAR_CLIENT="1")
+        self.assertEqual(response.status_code, 401)
+
+    def test_logout_revokes_access_token_at_once(self):
+        token = self.login().json()["access_token"]
+        self.client.post("/api/auth/logout/", HTTP_AUTHORIZATION=f"Bearer {token}", **self.UA)
+        self.assertEqual(self.get("/api/me/", token).status_code, 401)
+
+    def test_refresh_needs_client_header(self):
+        self.login()
+        self.assertEqual(self.client.post("/api/auth/refresh/").status_code, 400)
+
+
 class RateLimitTests(SimpleTestCase):
     def test_31st_login_request_in_a_minute_gets_429(self):
         limiter = RateLimitMiddleware(lambda request: HttpResponse("ok"))
@@ -563,3 +774,102 @@ class TeacherToolsTests(TestCase):
         sign_in(self.client, "alice")
         self.assertEqual(self.client.get(f"/courses/{self.course.id}/report/").status_code, 403)
         self.assertNotContains(self.client.get("/"), "Submissions to mark")
+
+
+class RecoveryCodeTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("bart", password=PASSWORD, role=User.STUDENT, university_id="S1",
+                                             mfa_enabled=True, mfa_secret=SECRET)
+        self.client.force_login(self.user)
+
+    def test_recovery_code_works_once(self):
+        from accounts import mfa
+        code = mfa.new_recovery_codes(self.user)[0]
+        self.assertNotIn(code, self.user.recovery_codes.first().code_hash)  # stored hashed
+        response = self.client.post("/accounts/mfa/challenge/", {"code": code})
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        self.client.logout()
+        self.client.force_login(self.user)
+        self.client.post("/accounts/mfa/challenge/", {"code": code})
+        self.assertNotEqual(self.client.get("/grades/").status_code, 200)
+
+    def test_new_password_hash_is_argon2id_with_three_passes(self):
+        self.assertTrue(self.user.password.startswith("argon2$argon2id$v=19$m=65536,t=3"))
+
+
+class UploadCheckTests(SimpleTestCase):
+    def check(self, name, data):
+        from lms.forms import check_upload
+        return check_upload(SimpleUploadedFile(name, data, content_type="application/pdf"))
+
+    def test_real_pdf_and_png_pass(self):
+        self.check("notes.pdf", b"%PDF-1.7 ...")
+        self.check("shot.png", b"\x89PNG\r\n\x1a\n....")
+
+    def test_renamed_file_is_refused(self):
+        from django import forms
+        with self.assertRaises(forms.ValidationError):
+            self.check("notes.pdf", b"MZ\x90\x00 windows program")
+        with self.assertRaises(forms.ValidationError):
+            self.check("notes.txt", b"\x00\x01binary")
+        with self.assertRaises(forms.ValidationError):
+            self.check("page.html", b"<script>alert(1)</script>")
+
+    def test_stored_name_is_random(self):
+        from lms.models import material_path
+        name = material_path(None, "../../etc/passwd.PDF")
+        self.assertRegex(name, r"^materials/[0-9a-f]{32}\.pdf$")
+
+
+class PrivacyAndAuditTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user("admin1", password=PASSWORD, role=User.ADMIN, university_id="A1")
+        self.teacher = User.objects.create_user("skinner", password=PASSWORD, role=User.INSTRUCTOR, university_id="T1")
+        self.bart = User.objects.create_user("bart", password=PASSWORD, role=User.STUDENT, university_id="S1",
+                                             email="bart@example.com", national_id="26812031234567")
+        course = Course.objects.create(code="KH6000", title="Security", instructor=self.teacher)
+        Grade.objects.create(course=course, student=self.bart, score=72, feedback="=HYPERLINK(1)", graded_by=self.teacher,
+                             status=Grade.PUBLISHED)
+        self.course = course
+
+    def test_transcript_csv_has_published_grade_and_no_formula(self):
+        sign_in(self.client, "bart")
+        body = self.client.get("/grades/transcript.csv").content.decode()
+        self.assertIn("KH6000,Security,72", body)
+        self.assertIn("'=HYPERLINK(1)", body)
+
+    def test_data_export_contains_own_record(self):
+        sign_in(self.client, "bart")
+        data = json.loads(self.client.post("/accounts/my-data/", {"action": "export"}).content)
+        self.assertEqual(data["account"]["national_id"], "26812031234567")
+        self.assertEqual(data["grades"][0]["score"], 72)
+
+    def test_erasure_needs_admin_and_anonymises(self):
+        sign_in(self.client, "bart")
+        self.client.post("/accounts/my-data/", {"action": "erase"})
+        request_id = self.bart.erasure_request.id
+        self.assertEqual(self.client.post("/accounts/erasure-requests/", {"request_id": request_id}).status_code, 403)
+        sign_in(self.client, "admin1")
+        self.client.post("/accounts/erasure-requests/", {"request_id": request_id})
+        self.bart.refresh_from_db()
+        self.assertEqual(self.bart.username, f"deleted-{self.bart.id}")
+        self.assertEqual((self.bart.email, self.bart.national_id, self.bart.is_active), ("", "", False))
+        self.assertEqual(Grade.objects.get(student=self.bart).score, 72)  # record kept
+
+    def test_audit_events_cannot_be_changed_or_deleted(self):
+        event = AuditEvent.objects.create(action="test")
+        event.detail = "edited"
+        with self.assertRaises(PermissionError):
+            event.save()
+        with self.assertRaises(PermissionError):
+            event.delete()
+
+    def test_forbidden_page_is_logged_and_shown_on_dashboard(self):
+        sign_in(self.client, "bart")
+        self.assertEqual(self.client.get(f"/courses/{self.course.id}/gradebook/").status_code, 403)
+        event = AuditEvent.objects.get(action="rbac_denied")
+        self.assertEqual((event.role, event.outcome), ("student", "denied"))
+        self.assertEqual(self.client.get("/security/").status_code, 403)
+        sign_in(self.client, "admin1")
+        response = self.client.get("/security/")
+        self.assertEqual(response.context["counts"]["rbac_denials"], 2)

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}My data | Daftar LMS{% endblock %}
+{% block content %}
+<h1>My data</h1>
+<div class="card">
+  <h2>Download a copy</h2>
+  <p class="muted">Your account details, enrolments, published grades, submissions and attendance as one JSON file (UK GDPR Articles 15 and 20).</p>
+  <form method="post">{% csrf_token %}
+    <button type="submit" name="action" value="export" class="btn btn-primary">Download my data</button>
+  </form>
+</div>
+<div class="card">
+  <h2>Ask for your account to be erased</h2>
+  {% if pending %}
+  <p>Your request is with an administrator.</p>
+  {% else %}
+  <p class="muted">An administrator removes your name, email, national ID and submission text. Grades stay on file under an anonymous id because the university must keep academic records.</p>
+  <form method="post">{% csrf_token %}
+    <button type="submit" name="action" value="erase" class="btn">Request erasure</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

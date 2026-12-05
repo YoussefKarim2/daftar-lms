@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Erasure requests | Daftar LMS{% endblock %}
+{% block content %}
+<h1>Erasure requests</h1>
+<p class="muted">Approving removes the person's details and blocks the account. This cannot be undone.</p>
+<table>
+  <tr><th>User</th><th>Role</th><th>Asked on</th><th></th></tr>
+  {% for item in waiting %}
+  <tr>
+    <td>{{ item.user.username }}</td>
+    <td>{{ item.user.get_role_display }}</td>
+    <td>{{ item.requested_at|date:"j M Y" }}</td>
+    <td><form method="post">{% csrf_token %}
+      <input type="hidden" name="request_id" value="{{ item.id }}">
+      <button type="submit" class="btn">Approve and anonymise</button>
+    </form></td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="4" class="muted">No requests waiting.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

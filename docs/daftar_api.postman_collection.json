@@ -1,0 +1,276 @@
+{
+  "info": {
+    "name": "Daftar LMS API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run 'Get token' first with a fresh 6-digit code from the authenticator app. Demo users are created by manage.py seed_demo."
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:8000/api"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Get token (lisa)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Daftar-Client",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/auth/token/",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "auth",
+            "token"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"lisa\",\n  \"password\": \"Daftar-Demo-2026!\",\n  \"otp\": \"123456\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('access_token', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refresh (rotates the cookie)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Daftar-Client",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/auth/refresh/",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "auth",
+            "refresh"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('access_token', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "My profile",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Daftar-Client",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/me/",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "me"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "My published grades",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Daftar-Client",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/me/grades/",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "me",
+            "grades"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "IDOR check: course 1 grades as a student (expect 403)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Daftar-Client",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/courses/1/grades/",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "courses",
+            "1",
+            "grades"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Daftar-Client",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/auth/logout/",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "auth",
+            "logout"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Replay token after logout (expect 401)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Daftar-Client",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/me/",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "me"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

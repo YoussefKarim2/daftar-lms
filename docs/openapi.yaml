@@ -1,0 +1,70 @@
+openapi: 3.0.3
+info:
+  title: Daftar LMS API
+  version: "1.0"
+  description: >
+    Token API for the Daftar LMS. Access tokens are RS256 JWTs valid for 10 minutes.
+    The refresh token is only ever sent as an HttpOnly, Secure, SameSite=Strict cookie
+    (named __Host-refresh_token on the live HTTPS server) and rotates on every use.
+servers:
+  - url: http://127.0.0.1:8000/api
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /auth/token/:
+    post:
+      summary: Sign in with password and a 6-digit authenticator code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password, otp]
+              properties:
+                username: {type: string, maxLength: 150}
+                password: {type: string, maxLength: 128}
+                otp: {type: string, maxLength: 6}
+      responses:
+        "200": {description: Access token in the body, refresh token set as a cookie}
+        "400": {description: Body is not exactly the three fields}
+        "401": {description: Wrong username, password or code}
+        "429": {description: Locked after 5 failed attempts in 15 minutes}
+  /auth/refresh/:
+    post:
+      summary: Swap the refresh cookie for a new access token and a new refresh cookie
+      parameters:
+        - {in: header, name: X-Daftar-Client, required: true, schema: {type: string}}
+      responses:
+        "200": {description: New access token; the old refresh token is now spent}
+        "401": {description: Missing, expired, reused (whole family revoked) or used from another device}
+  /auth/logout/:
+    post:
+      summary: Revoke the refresh family and deny-list the current access token
+      security: [{bearer: []}]
+      parameters:
+        - {in: header, name: X-Daftar-Client, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Signed out}
+  /me/:
+    get:
+      summary: The signed-in user's profile
+      security: [{bearer: []}]
+      responses: {"200": {description: Profile}, "401": {description: Bad or expired token}}
+  /me/grades/:
+    get:
+      summary: The signed-in student's published grades
+      security: [{bearer: []}]
+      responses: {"200": {description: Grades}, "401": {description: Bad or expired token}}
+  /courses/{course_id}/grades/:
+    get:
+      summary: All grades in a course (its instructor only)
+      security: [{bearer: []}]
+      parameters:
+        - {in: path, name: course_id, required: true, schema: {type: integer}}
+      responses: {"200": {description: Grades}, "403": {description: Not the instructor of this course}}

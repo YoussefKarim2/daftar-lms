@@ -12,7 +12,7 @@ from django.utils import timezone
 from accounts.models import User
 from accounts.permissions import role_required, staff_required
 
-from ..access import can_view_course, require_teacher, teaches
+from ..access import can_view_course, manages, require_teacher, teaches
 from ..audit import record
 from ..forms import AnnouncementForm, CourseForm, MaterialForm
 from ..models import Announcement, Assignment, Course, Enrolment, Material, Quiz, Submission
@@ -26,6 +26,8 @@ ALLOWED_ATTRS = {"a": ["href", "title"]}
 @login_required
 def dashboard(request):
     user = request.user
+    if user.role == User.APPROVER:
+        return redirect("approvals")
     if user.role == User.STUDENT:
         # tasks and done drive the progress bar on each course card.
         courses = Course.objects.filter(enrolments__student=user).annotate(
@@ -66,10 +68,11 @@ def course_list(request):
 @login_required
 @staff_required
 def course_create(request):
-    form = CourseForm(request.POST or None)
+    form = CourseForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():
         course = form.save(commit=False)
-        course.instructor = request.user
+        if request.user.role == User.INSTRUCTOR:
+            course.instructor = request.user
         course.save()
         record(request, "course_create", course.code)
         messages.success(request, f"{course.code} created.")
@@ -85,6 +88,7 @@ def course_detail(request, course_id):
         "enrolled": course.enrolments.filter(student=request.user).exists(),
         "can_view": can_view_course(request.user, course),
         "is_teacher": teaches(request.user, course),
+        "is_manager": manages(request.user, course),
     })
 
 

@@ -21,6 +21,13 @@ ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").sp
 BEHIND_PROXY = os.environ.get("DJANGO_BEHIND_PROXY", "0") == "1"
 HTTPS = os.environ.get("DJANGO_HTTPS", "1") == "1"
 
+# RSA key that signs API access tokens. On a laptop one is made on first use;
+# the live server must be given one (deploy/setup.sh creates it).
+JWT_PRIVATE_KEY_FILE = os.environ.get("DJANGO_JWT_KEY_FILE", str(BASE_DIR / "keys" / "jwt_private.pem"))
+JWT_MAKE_DEV_KEY = DEBUG
+REFRESH_COOKIE_NAME = "refresh_token"
+PWNED_CHECK = os.environ.get("DJANGO_PWNED_CHECK", "0") == "1"
+
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -28,6 +35,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "accounts",
+    "api",
     "lms",
 ]
 
@@ -42,6 +50,8 @@ MIDDLEWARE = [
     "accounts.middleware.SecurityHeadersMiddleware",
     "accounts.middleware.WafMiddleware",
     "accounts.middleware.RateLimitMiddleware",
+    "accounts.middleware.SessionGuardMiddleware",
+    "accounts.middleware.DeniedRequestLogMiddleware",
     "accounts.middleware.MfaGateMiddleware",
 ]
 
@@ -77,6 +87,7 @@ DATABASES = {
 
 # Passwords are stored as salted Argon2 hashes, never as plain text (hashing, Lecture 7).
 PASSWORD_HASHERS = [
+    "accounts.hashers.Argon2idHasher",
     "django.contrib.auth.hashers.Argon2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
@@ -90,6 +101,7 @@ AUTH_PASSWORD_VALIDATORS = [
         "OPTIONS": {"min_length": 12},
     },
     {"NAME": "accounts.validators.ComplexityValidator"},
+    {"NAME": "accounts.breached.BreachedPasswordValidator"},
     {
         "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
@@ -110,6 +122,16 @@ STATIC_URL = "static/"
 
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"  # collectstatic copies files here for nginx
+
+# Audit events also go to logs/audit.jsonl, one JSON object per line.
+(BASE_DIR / "logs").mkdir(exist_ok=True)
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"raw": {"format": "%(message)s"}},
+    "handlers": {"audit_file": {"class": "logging.FileHandler", "filename": BASE_DIR / "logs" / "audit.jsonl", "formatter": "raw"}},
+    "loggers": {"daftar.audit": {"handlers": ["audit_file"], "level": "INFO", "propagate": False}},
+}
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -126,11 +148,16 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_BROWSER_XSS_FILTER = True
 X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SAMESITE = "Lax"
-CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_HTTPONLY = True
+# Strict: the browser never sends these cookies on a request that starts on another site.
+SESSION_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_SAMESITE = "Strict"
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
-SESSION_COOKIE_AGE = 1800
-SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+# 15 minutes idle, renewed on every request (sliding), and never more than 8 hours in total.
+SESSION_COOKIE_AGE = 15 * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_ABSOLUTE_SECONDS = 8 * 60 * 60
+SECURE_REFERRER_POLICY = "no-referrer"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 # Live server only. HTTPS everywhere and HSTS (TLS, Lectures 7 and 8). DJANGO_HTTPS=0
@@ -140,6 +167,11 @@ if BEHIND_PROXY:
 if not DEBUG and HTTPS:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # __Host- cookies must be Secure, have Path=/ and no Domain, so a subdomain cannot
+    # set or overwrite them (cookie tossing). Browsers refuse them over plain HTTP.
+    SESSION_COOKIE_NAME = "__Host-sessionid"
+    REFRESH_COOKIE_NAME = "__Host-refresh_token"
+    CSRF_COOKIE_NAME = "__Host-csrftoken"
     SECURE_SSL_REDIRECT = True
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True

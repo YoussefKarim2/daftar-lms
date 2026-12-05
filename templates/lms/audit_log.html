@@ -4,14 +4,16 @@
 <h1>Audit log</h1>
 <p class="muted">Most recent 200 security-relevant events.</p>
 <table>
-  <tr><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th><th>IP</th></tr>
+  <tr><th>Time</th><th>Actor</th><th>Role</th><th>Action</th><th>Outcome</th><th>Detail</th><th>IP</th></tr>
   {% for event in events %}
   <tr>
     <td>{{ event.created_at|date:"j M H:i" }}</td>
-    <td>{{ event.actor.username|default:"—" }}</td>
+    <td>{{ event.actor.username|default:"-" }}</td>
+    <td>{{ event.role|default:"-" }}</td>
     <td>{{ event.action }}</td>
+    <td>{% if event.outcome == "denied" %}<span class="tag">denied</span>{% else %}ok{% endif %}</td>
     <td>{{ event.detail }}</td>
-    <td>{{ event.ip_address|default:"—" }}</td>
+    <td>{{ event.ip_address|default:"-" }}</td>
   </tr>
   {% endfor %}
 </table>

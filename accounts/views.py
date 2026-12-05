@@ -1,3 +1,4 @@
+import time
 from datetime import timedelta
 
 from django.contrib import messages
@@ -12,6 +13,7 @@ from lms.notify import notify
 
 from . import mfa
 from .forms import RegisterForm, RoleForm
+from .middleware import device_fingerprint
 from .models import User
 from .permissions import admin_required
 
@@ -51,12 +53,14 @@ def register_verify(request):
             user.save(update_fields=["is_active", "mfa_enabled"])
             record(request, "signup_verified", f"{user.username} ({user.role})")
             if user.is_active:
-                messages.success(request, "Account verified. Sign in with your password and your 6-digit code.")
+                note = "Account verified. Sign in with your password and your 6-digit code."
             else:
                 admins = User.objects.filter(role=User.ADMIN, is_active=True)
                 notify(admins, f"Teacher account waiting for approval: {user.username}", "/accounts/users/")
-                messages.success(request, "Code verified. An administrator will approve your teacher account before you can sign in.")
-            return redirect("login")
+                note = "Code verified. An administrator will approve your teacher account before you can sign in."
+            return render(request, "accounts/recovery_codes.html", {
+                "codes": mfa.new_recovery_codes(user), "note": note, "next_url": "login",
+            })
 
     return render(request, "accounts/register_verify.html", {"secret": user.mfa_secret, "qr": mfa.qr_data_uri(user)})
 
@@ -67,7 +71,7 @@ LOCKOUT_THRESHOLD = 5
 LOCKOUT_WINDOW = timedelta(minutes=15)
 PORTAL_ROLES = {
     "student": {User.STUDENT},
-    "teacher": {User.INSTRUCTOR, User.ADMIN},
+    "teacher": {User.INSTRUCTOR, User.APPROVER, User.ADMIN},
 }
 
 
@@ -101,6 +105,8 @@ class ThrottledLoginView(auth_views.LoginView):
             return self.form_invalid(form)
         LoginAttempt.objects.create(username=user.username, ip_address=client_ip(self.request), successful=True)
         response = super().form_valid(form)
+        self.request.session["device"] = device_fingerprint(self.request)
+        self.request.session["auth_at"] = int(time.time())
         record(self.request, "login_ok")
         return response
 
@@ -124,10 +130,12 @@ def mfa_setup(request):
         if mfa.verify(user, request.POST.get("code", "")):
             user.mfa_enabled = True
             user.save(update_fields=["mfa_enabled"])
+            request.session.cycle_key()  # new session id once the second factor is passed
             request.session["mfa_passed"] = True
             record(request, "mfa_enabled", user.username)
-            messages.success(request, "Two-step login is now on.")
-            return redirect("dashboard")
+            return render(request, "accounts/recovery_codes.html", {
+                "codes": mfa.new_recovery_codes(user), "note": "Two-step login is now on.", "next_url": "dashboard",
+            })
         messages.error(request, "That code did not match. Try again.")
     return render(request, "accounts/mfa_setup.html", {"qr": mfa.qr_data_uri(user), "secret": user.mfa_secret})
 
@@ -135,9 +143,14 @@ def mfa_setup(request):
 @login_required
 def mfa_challenge(request):
     if request.method == "POST":
-        if mfa.verify(request.user, request.POST.get("code", "")):
+        code = request.POST.get("code", "")
+        if mfa.verify(request.user, code) or (len(code) == 9 and mfa.use_recovery_code(request.user, code)):
+            request.session.cycle_key()  # new session id once the second factor is passed
             request.session["mfa_passed"] = True
-            record(request, "mfa_ok", request.user.username)
+            record(request, "mfa_ok" if len(code) == 6 else "mfa_recovery_code_used", request.user.username)
+            left = request.user.recovery_codes.filter(used_at__isnull=True).count()
+            if len(code) == 9:
+                messages.warning(request, f"Recovery code used. {left} left. Set up your phone again soon.")
             return redirect("dashboard")
         record(request, "mfa_fail", request.user.username)
         messages.error(request, "Incorrect code.")

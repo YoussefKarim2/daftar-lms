@@ -1,0 +1,13 @@
+Load baseline (SRS M09-03), 5 Dec 2026. gunicorn with 4 workers, SQLite, tools/load_baseline.py.
+
+1) Register page, not rate limited:
+http://127.0.0.1:8011/accounts/register/: 1000 requests, 50 at once, 1.8s, 569 req/s
+status codes {200: 1000}  p50 79 ms  p95 122 ms  max 259 ms
+
+2) Login page straight to gunicorn. Django's limiter counts per worker, so 4 x 30 = 120 got through:
+http://127.0.0.1:8011/accounts/login/: 200 requests, 50 at once, 0.2s, 1239 req/s
+status codes {200: 120, 429: 80}  p50 31 ms  p95 44 ms  max 46 ms
+
+3) Login page through nginx with limit_req (deploy/setup.sh). One shared counter, burst 5:
+http://127.0.0.1:8012/accounts/login/: 200 requests, 50 at once, 0.2s, 933 req/s
+status codes {200: 6, 429: 194}  p50 4 ms  p95 38 ms  max 205 ms

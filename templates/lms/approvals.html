@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Grade approvals | Daftar LMS{% endblock %}
+{% block content %}
+<div class="pagehead"><div><p class="eyebrow">Head of Department</p><h1>Grade approvals</h1>
+<p class="muted">Teachers send grades here. Nothing reaches students until you approve and publish it.</p></div></div>
+<table>
+  <tr><th>Course</th><th>Instructor</th><th>Waiting</th><th>Approved, not published</th><th></th></tr>
+  {% for course in courses %}
+  <tr>
+    <td><span class="course-code">{{ course.code }}</span> {{ course.title }}</td>
+    <td>{{ course.instructor.get_full_name }}</td>
+    <td>{% if course.waiting %}<span class="tag">{{ course.waiting }}</span>{% else %}0{% endif %}</td>
+    <td>{{ course.approved }}</td>
+    <td><a href="{% url 'approval_detail' course.id %}">Review</a></td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="5" class="muted">No grades are waiting for approval.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

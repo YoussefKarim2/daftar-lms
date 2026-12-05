@@ -1,12 +1,23 @@
+import os
+
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
+
+from accounts.models import User
 
 from .models import Announcement, Assignment, AttendanceSession, Course, Grade, Material, Question, Quiz, Submission
 
 # Input validation follows the OWASP cheat sheet: allow-list what is accepted
 # and reject the rest, rather than trying to list every bad input.
-ALLOWED_UPLOAD_TYPES = {"application/pdf", "image/png", "image/jpeg", "text/plain"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+# The browser's content type and the file name are both chosen by the uploader, so the
+# file's first bytes decide (SRS M02-02). Each allowed type has a fixed signature.
+MAGIC_BYTES = {
+    ".pdf": b"%PDF-",
+    ".png": b"\x89PNG\r\n\x1a\n",
+    ".jpg": b"\xff\xd8\xff",
+    ".jpeg": b"\xff\xd8\xff",
+}
 
 
 class PlainLabels:
@@ -19,8 +30,21 @@ class PlainLabels:
 def check_upload(upload):
     if upload.size > MAX_UPLOAD_BYTES:
         raise forms.ValidationError("File must be 10 MB or smaller.")
-    if upload.content_type not in ALLOWED_UPLOAD_TYPES:
+    extension = os.path.splitext(upload.name)[1].lower()
+    head = upload.read(2048)
+    upload.seek(0)
+    if extension == ".txt":
+        # Plain text has no signature: it must decode as UTF-8 and hold no NUL bytes.
+        try:
+            head.decode("utf-8")
+        except UnicodeDecodeError:
+            raise forms.ValidationError("That .txt file is not plain text.")
+        if b"\x00" in head:
+            raise forms.ValidationError("That .txt file is not plain text.")
+    elif extension not in MAGIC_BYTES:
         raise forms.ValidationError("Allowed types: PDF, PNG, JPEG, TXT.")
+    elif not head.startswith(MAGIC_BYTES[extension]):
+        raise forms.ValidationError(f"The file's contents do not match a {extension} file.")
     return upload
 
 
@@ -30,7 +54,15 @@ DUE_WIDGET = forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m
 class CourseForm(PlainLabels, forms.ModelForm):
     class Meta:
         model = Course
-        fields = ["code", "title"]
+        fields = ["code", "title", "instructor"]
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # An admin sets up the course for a lecturer; a lecturer always teaches their own.
+        if user is not None and user.role == User.ADMIN:
+            self.fields["instructor"].queryset = User.objects.filter(role=User.INSTRUCTOR, is_active=True)
+        else:
+            del self.fields["instructor"]
 
     def clean_code(self):
         code = self.cleaned_data["code"].strip().upper()
@@ -57,6 +89,8 @@ class MaterialForm(PlainLabels, forms.ModelForm):
 
 
 class GradeForm(PlainLabels, forms.ModelForm):
+    version = forms.IntegerField(widget=forms.HiddenInput, required=False)
+
     class Meta:
         model = Grade
         fields = ["score", "feedback"]

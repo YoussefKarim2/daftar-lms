@@ -2,10 +2,10 @@
   <a href="{% url 'course_detail' course.id %}">Course</a>
   <a href="{% url 'assignment_list' course.id %}">Assignments</a>
   <a href="{% url 'quiz_list' course.id %}">Quizzes</a>
+  {% if is_teacher or is_manager %}<a href="{% url 'participants' course.id %}">Participants</a>{% endif %}
   {% if is_teacher %}
-  <a href="{% url 'participants' course.id %}">Participants</a>
   <a href="{% url 'attendance_sessions' course.id %}">Attendance</a>
   <a href="{% url 'gradebook' course.id %}">Gradebook</a>
-  <a href="{% url 'course_report' course.id %}">Report</a>
   {% endif %}
+  {% if is_teacher or is_manager %}<a href="{% url 'course_report' course.id %}">Report</a>{% endif %}
 </nav>

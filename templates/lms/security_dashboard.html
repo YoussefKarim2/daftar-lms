@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Security dashboard | Daftar LMS{% endblock %}
+{% block content %}
+<h1>Security dashboard</h1>
+<p class="muted">Last 24 hours, from the audit log and login records.</p>
+<div class="stats">
+  <div class="stat"><b>{{ counts.failed_logins }}</b><span>Failed logins</span></div>
+  <div class="stat"><b>{{ counts.active_sessions }}</b><span>Active sessions</span></div>
+  <div class="stat"><b>{{ counts.rbac_denials }}</b><span>Access denied (403)</span></div>
+  <div class="stat"><b>{{ counts.waf_blocks }}</b><span>WAF blocks</span></div>
+</div>
+<h2>Addresses with the most denied events</h2>
+<table>
+  <tr><th>IP address</th><th>Denied events</th></tr>
+  {% for row in top_ips %}<tr><td>{{ row.ip_address }}</td><td>{{ row.total }}</td></tr>
+  {% empty %}<tr><td colspan="2" class="muted">Nothing denied in the last day.</td></tr>{% endfor %}
+</table>
+<h2>Latest denied events</h2>
+<table>
+  <tr><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th><th>IP</th></tr>
+  {% for event in denied %}
+  <tr><td>{{ event.created_at|date:"H:i" }}</td><td>{{ event.actor.username|default:"-" }}</td><td>{{ event.action }}</td><td>{{ event.detail }}</td><td>{{ event.ip_address|default:"-" }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">None.</td></tr>{% endfor %}
+</table>
+<p><a href="{% url 'audit_log' %}">Full audit log</a></p>
+{% endblock %}

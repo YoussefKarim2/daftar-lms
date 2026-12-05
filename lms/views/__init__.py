@@ -1,3 +1,4 @@
+from .approvals import approval_detail, approvals
 from .assignments import (
     assignment_create,
     assignment_detail,
@@ -16,17 +17,20 @@ from .courses import (
     material_download,
     material_new,
 )
-from .grades import audit_log, grade_detail, grade_edit, gradebook, my_grades, student_search
+from .grades import (
+    audit_log, grade_detail, grade_edit, gradebook, my_grades, my_transcript, security_dashboard, student_search,
+)
 from .notifications import notifications, notifications_read
 from .participants import course_report, participant_remove, participants
 from .quizzes import question_add, quiz_create, quiz_list, quiz_results, quiz_take
 
 __all__ = [
+    "approvals", "approval_detail",
     "assignment_create", "assignment_detail", "assignment_list", "submission_download",
     "submission_grade", "participants", "participant_remove", "course_report",
     "announcement_new", "attendance_mark", "attendance_sessions", "audit_log", "course_create",
     "course_detail", "course_list", "dashboard", "enrol", "grade_detail", "grade_edit",
     "gradebook", "material_download", "material_new", "my_attendance", "my_grades",
     "notifications", "notifications_read", "question_add", "quiz_create", "quiz_list",
-    "quiz_results", "quiz_take", "student_search",
+    "quiz_results", "quiz_take", "student_search", "my_transcript", "security_dashboard",
 ]

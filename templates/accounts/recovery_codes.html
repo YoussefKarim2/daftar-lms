@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Recovery codes | Daftar LMS{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card">
+    <h1>Save your recovery codes</h1>
+    <p>{{ note }}</p>
+    <p class="muted">If you lose your phone, each code below signs you in once in place of the 6-digit code. This is the only time they are shown. Write them down or keep them in a password manager.</p>
+    <ul class="codes">{% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+    <a class="btn btn-primary btn-block" href="{% url next_url %}">I have saved them, continue</a>
+  </div>
+</div>
+{% endblock %}

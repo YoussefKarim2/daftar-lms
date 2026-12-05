@@ -23,3 +23,4 @@ def role_required(*roles):
 
 staff_required = role_required(User.INSTRUCTOR, User.ADMIN)
 admin_required = role_required(User.ADMIN)
+approver_required = role_required(User.APPROVER)

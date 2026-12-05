@@ -3,7 +3,7 @@
 {% block content %}
 <div class="pagehead"><div><p class="eyebrow">{{ course.code }}</p><h1>Course report</h1>
 <p class="muted">{{ sessions }} attendance session{{ sessions|pluralize }} &middot; {{ assignments }} assignment{{ assignments|pluralize }}</p></div></div>
-{% include "lms/course_tabs.html" with is_teacher=True %}
+{% include "lms/course_tabs.html" %}
 <table>
   <tr><th>Student</th><th>Attendance</th><th>Quiz average</th><th>Assignments handed in</th><th>Course grade</th></tr>
   {% for row in rows %}

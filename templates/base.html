@@ -23,7 +23,11 @@
     <a href="{% url 'notifications' %}">
       <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>Notifications{% if unread_count %}<span class="badge">{{ unread_count }}</span>{% endif %}</a>
 
-    {% if user.role == "student" %}
+    {% if user.role == "approver" %}
+    <p class="sidenav-label">Head of Department</p>
+    <a href="{% url 'approvals' %}">
+      <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Grade approvals</a>
+    {% elif user.role == "student" %}
     <p class="sidenav-label">My study</p>
     <a href="{% url 'my_grades' %}">
       <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Grades</a>
@@ -37,12 +41,19 @@
       <svg viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM21 21l-5-5"/></svg>Find a student</a>
     {% endif %}
 
+    <a href="{% url 'my_data' %}">
+      <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>My data</a>
+
     {% if user.role == "admin" %}
     <p class="sidenav-label">Site administration</p>
     <a href="{% url 'user_list' %}">
       <svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg>Users</a>
     <a href="{% url 'audit_log' %}">
       <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Audit log</a>
+    <a href="{% url 'security_dashboard' %}">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Security dashboard</a>
+    <a href="{% url 'erasure_requests' %}">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Erasure requests</a>
     {% endif %}
   </nav>
 

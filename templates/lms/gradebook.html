@@ -1,14 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Gradebook | Daftar LMS{% endblock %}
 {% block content %}
-<div class="pagehead"><div><p class="eyebrow">{{ course.code }}</p><h1>Gradebook</h1></div></div>
-{% include "lms/course_tabs.html" with is_teacher=True %}
+<div class="pagehead"><div><p class="eyebrow">{{ course.code }}</p><h1>Gradebook</h1>
+<p class="muted">Grades stay as drafts until you send them for approval. Students see them only after the Head of Department publishes them.</p></div>
+{% if drafts %}<div class="toolbar"><form method="post">{% csrf_token %}<button class="btn btn-primary">Send {{ drafts }} draft{{ drafts|pluralize }} for approval</button></form></div>{% endif %}</div>
+{% include "lms/course_tabs.html" %}
 <div class="table-wrap">
 <table>
   <tr>
     <th>University ID</th><th>Student</th>
     {% for a in assignments %}<th><a href="{% url 'assignment_detail' a.id %}">{{ a.title }}</a><br><span class="muted small">/{{ a.max_score }}</span></th>{% endfor %}
-    <th>Course grade</th><th></th>
+    <th>Course grade</th><th>Status</th><th></th>
   </tr>
   {% for student, marks, grade in rows %}
   <tr>
@@ -16,7 +18,8 @@
     <td>{{ student.get_full_name }}</td>
     {% for mark in marks %}<td>{% if mark is None %}<span class="muted">-</span>{% else %}{{ mark }}{% endif %}</td>{% endfor %}
     <td><b>{{ grade.score|default:"Not graded" }}</b></td>
-    <td><a href="{% url 'grade_edit' course.id student.id %}">Edit</a></td>
+    <td>{% if grade %}<span class="tag {% if grade.status == 'published' %}tag-ok{% endif %}">{{ grade.get_status_display }}</span>{% endif %}</td>
+    <td>{% if not grade or grade.editable %}<a href="{% url 'grade_edit' course.id student.id %}">Edit</a>{% else %}<span class="muted">Locked</span>{% endif %}</td>
   </tr>
   {% empty %}
   <tr><td colspan="4" class="muted">No students enrolled.</td></tr>
