@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
-from .models import RefreshToken, RevokedAccessToken
+from api.models import RefreshToken, RevokedAccessToken
 
 # Access tokens: RS256 (RSA signature, Lecture 8), 10 minutes, checked for iss, aud,
 # exp, nbf and jti (SRS M06-03). The private key signs; anything holding only the

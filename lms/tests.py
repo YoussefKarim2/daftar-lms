@@ -23,10 +23,10 @@ from django.test import Client, RequestFactory, SimpleTestCase, TestCase, overri
 from django.utils import timezone
 
 from accounts.models import User
-from api import tokens
 from api.models import RefreshToken
-from accounts.middleware import RateLimitMiddleware
-from lms.audit import client_ip
+from security import tokens
+from security.audit import client_ip
+from security.rate_limit import RateLimitMiddleware
 from lms.models import (
     Announcement,
     Assignment,
@@ -822,7 +822,7 @@ class RecoveryCodeTests(TestCase):
         self.client.force_login(self.user)
 
     def test_recovery_code_works_once(self):
-        from accounts import mfa
+        from security import mfa
         code = mfa.new_recovery_codes(self.user)[0]
         self.assertNotIn(code, self.user.recovery_codes.first().code_hash)  # stored hashed
         response = self.client.post("/accounts/mfa/challenge/", {"code": code})

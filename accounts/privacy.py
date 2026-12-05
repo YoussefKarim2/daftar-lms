@@ -8,11 +8,11 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from lms.audit import record
+from security.access import admin_required
+from security.audit import record
 from lms.models import AttendanceRecord, Enrolment, Grade, Submission
 
 from .models import ErasureRequest
-from .permissions import admin_required
 
 
 def personal_data(user):

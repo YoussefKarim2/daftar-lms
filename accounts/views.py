@@ -12,15 +12,15 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 
 from api.models import RefreshToken
-from lms.audit import client_ip, record
+from security import mfa
+from security.access import admin_required
+from security.audit import client_ip, record
+from security.sessions import device_fingerprint
 from lms.models import LoginAttempt
 from lms.notify import notify
 
-from . import mfa
 from .forms import RegisterForm, RoleForm
-from .middleware import device_fingerprint
 from .models import User
-from .permissions import admin_required
 
 # Sign up
 

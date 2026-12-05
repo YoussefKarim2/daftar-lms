@@ -4,10 +4,10 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
-from accounts.permissions import staff_required
 
-from ..access import require_teacher
-from ..audit import record
+from security.access import require_teacher, staff_required
+from security.audit import record
+
 from ..forms import AttendanceSessionForm
 from ..models import AttendanceRecord, AttendanceSession, Course
 

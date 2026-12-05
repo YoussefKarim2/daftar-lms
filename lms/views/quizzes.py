@@ -6,10 +6,10 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.models import User
-from accounts.permissions import staff_required
 
-from ..access import can_view_course, require_teacher, teaches
-from ..audit import record
+from security.access import can_view_course, require_teacher, staff_required, teaches
+from security.audit import record
+
 from ..forms import QuestionForm, QuizForm
 from ..models import Course, Quiz, QuizAttempt
 from ..notify import enrolled_students, notify

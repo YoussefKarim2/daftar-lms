@@ -6,6 +6,7 @@ import secrets
 import pyotp
 import qrcode
 import qrcode.image.svg
+from django.shortcuts import redirect
 from django.contrib.auth.hashers import check_password, make_password
 from django.utils import timezone
 
@@ -37,7 +38,7 @@ def verify(user, code):
 
 def new_recovery_codes(user, count=8):
     # Old codes are replaced. The plain codes are shown once and never stored.
-    from .models import RecoveryCode
+    from accounts.models import RecoveryCode
 
     user.recovery_codes.all().delete()
     codes = [f"{secrets.token_hex(2)}-{secrets.token_hex(2)}" for _ in range(count)]
@@ -53,3 +54,23 @@ def use_recovery_code(user, code):
             stored.save(update_fields=["used_at"])
             return True
     return False
+
+
+SETUP_PATHS = ("/accounts/mfa/setup/", "/accounts/logout/")
+CHALLENGE_PATHS = ("/accounts/mfa/challenge/", "/accounts/logout/")
+
+
+class MfaGateMiddleware:
+    # A password alone never gets you in. Until the 6-digit code is set up
+    # and passed, every page sends you back to the MFA step (Lecture 4, Lab 10.2).
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = request.user
+        if user.is_authenticated and not request.path.startswith("/static/"):
+            if not user.mfa_enabled and request.path not in SETUP_PATHS:
+                return redirect("mfa_setup")
+            if user.mfa_enabled and not request.session.get("mfa_passed") and request.path not in CHALLENGE_PATHS:
+                return redirect("mfa_challenge")
+        return self.get_response(request)

@@ -5,7 +5,9 @@ import logging
 
 from django.conf import settings
 
-from .models import AuditEvent
+from django.core.exceptions import PermissionDenied
+
+from lms.models import AuditEvent
 
 
 def client_ip(request):
@@ -37,3 +39,17 @@ def record(request, action, detail=""):
         "role": event.role, "action": action, "resource": detail[:200],
         "ip": event.ip_address, "outcome": event.outcome, "hash": event.entry_hash,
     }))
+
+
+class DeniedRequestLogMiddleware:
+    # Every 403 from an access check lands in the audit log, so the security dashboard
+    # can show who keeps probing pages they are not allowed to open.
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_exception(self, request, exception):
+        if isinstance(exception, PermissionDenied):
+            record(request, "rbac_denied", f"{request.method} {request.path}")

@@ -5,9 +5,10 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
-from accounts.permissions import approver_required
 
-from ..audit import record
+from security.access import approver_required
+from security.audit import record
+
 from ..models import Course, Grade
 from ..notify import notify
 

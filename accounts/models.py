@@ -3,7 +3,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
-from .fields import EncryptedTextField
+from security.encryption import EncryptedTextField
 
 
 class User(AbstractUser):

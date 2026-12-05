@@ -12,10 +12,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from accounts.models import User
-from accounts.permissions import role_required, staff_required
 
-from ..access import can_view_course, manages, require_teacher, teaches
-from ..audit import record
+from security.access import can_view_course, manages, require_teacher, role_required, staff_required, teaches
+from security.audit import record
+
 from ..forms import AnnouncementForm, CourseForm, MaterialForm
 from ..models import Announcement, Assignment, Course, Enrolment, Material, Quiz, Submission
 from ..notify import enrolled_students, notify

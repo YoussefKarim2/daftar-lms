@@ -1,10 +1,13 @@
-# Refuses passwords that appear in known data breaches (SRS M01-05).
+# Password protection (SRS M01-05): Argon2id hashing, the character-mix rule and
+# the breached-password check. Minimum length is set in config/settings.py.
 
 import hashlib
 import logging
+import re
 from urllib.request import Request, urlopen
 
 from django.conf import settings
+from django.contrib.auth.hashers import Argon2PasswordHasher
 from django.core.exceptions import ValidationError
 
 log = logging.getLogger(__name__)
@@ -35,3 +38,28 @@ class BreachedPasswordValidator:
 
     def get_help_text(self):
         return "Your password must not appear in known data breaches."
+
+
+class Argon2idHasher(Argon2PasswordHasher):
+    # SRS M01-05: Argon2id with at least 64 MiB of memory and 3 passes. Django's
+    # default is 2 passes, so existing hashes are upgraded the next time each user signs in.
+    time_cost = 3
+    memory_cost = 65536  # KiB
+
+
+class ComplexityValidator:
+    # Length is checked by Django (min 12 in settings). This adds the character mix.
+
+    def validate(self, password, user=None):
+        checks = [
+            (r"[A-Z]", "an uppercase letter"),
+            (r"[a-z]", "a lowercase letter"),
+            (r"[0-9]", "a digit"),
+            (r"[^A-Za-z0-9]", "a symbol"),
+        ]
+        missing = [name for pattern, name in checks if not re.search(pattern, password)]
+        if missing:
+            raise ValidationError("Password must contain " + ", ".join(missing) + ".")
+
+    def get_help_text(self):
+        return "Use at least one uppercase letter, one lowercase letter, one digit and one symbol."

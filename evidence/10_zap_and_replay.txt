@@ -28,7 +28,7 @@ the static location's headers.
 Spider found 31 URLs. 7,744 attack requests. High 0, Medium 0, Low 0.
 Informational: Re-examine Cache-control Directives (24 URLs), Session Management Response Identified,
 User Agent Fuzzer. Follow-up: signed-in responses now send Cache-Control: no-store
-(accounts/middleware.py, test_signed_in_pages_are_not_cached).
+(now security/headers.py, test_signed_in_pages_are_not_cached).
 The session was still valid after the scan, so the scan really ran as a signed-in student.
 
 === 5. Manual replay checks (tools/zap/replay.py) ===
@@ -56,4 +56,4 @@ Audit log entries written by the app during the replay (newest first, outcome = 
 20:47:26 student rbac_denied GET /courses/1/gradebook/
 
 Bug found while reading this log: waf_block events were stored with outcome "success" because the
-keyword list had "blocked" not "block". Fixed in lms/audit.py and covered by WafTests.
+keyword list had "blocked" not "block". Fixed in the audit module (now security/audit.py) and covered by WafTests.

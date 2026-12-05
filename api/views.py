@@ -11,15 +11,14 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from accounts import mfa
-from accounts.middleware import device_fingerprint
 from accounts.models import User
 from accounts.views import is_locked
-from lms.access import teaches
-from lms.audit import client_ip, record
+from security import mfa, tokens
+from security.access import teaches
+from security.audit import client_ip, record
+from security.sessions import device_fingerprint
 from lms.models import Course, Grade, LoginAttempt
 
-from . import tokens
 from .models import RefreshToken
 
 # A small JSON API for mobile or third-party clients. The web pages keep using

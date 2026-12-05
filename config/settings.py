@@ -54,12 +54,12 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "accounts.middleware.SecurityHeadersMiddleware",
-    "accounts.middleware.WafMiddleware",
-    "accounts.middleware.RateLimitMiddleware",
-    "accounts.middleware.SessionGuardMiddleware",
-    "accounts.middleware.DeniedRequestLogMiddleware",
-    "accounts.middleware.MfaGateMiddleware",
+    "security.headers.SecurityHeadersMiddleware",
+    "security.firewall.WafMiddleware",
+    "security.rate_limit.RateLimitMiddleware",
+    "security.sessions.SessionGuardMiddleware",
+    "security.audit.DeniedRequestLogMiddleware",
+    "security.mfa.MfaGateMiddleware",
 ]
 
 # Turn off only to test the layers behind the WAF on their own.
@@ -94,7 +94,7 @@ DATABASES = {
 
 # Passwords are stored as salted Argon2 hashes, never as plain text (hashing, Lecture 7).
 PASSWORD_HASHERS = [
-    "accounts.hashers.Argon2idHasher",
+    "security.passwords.Argon2idHasher",
     "django.contrib.auth.hashers.Argon2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
@@ -109,8 +109,8 @@ AUTH_PASSWORD_VALIDATORS = [
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
         "OPTIONS": {"min_length": 12},
     },
-    {"NAME": "accounts.validators.ComplexityValidator"},
-    {"NAME": "accounts.breached.BreachedPasswordValidator"},
+    {"NAME": "security.passwords.ComplexityValidator"},
+    {"NAME": "security.passwords.BreachedPasswordValidator"},
     {
         "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },

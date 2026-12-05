@@ -15,10 +15,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from accounts.models import User
-from accounts.permissions import admin_required, staff_required
 
-from ..access import require_teacher, teaches
-from ..audit import record
+from security.access import admin_required, require_teacher, staff_required, teaches
+from security.audit import record
+
 from ..forms import GradeForm
 from ..models import AuditEvent, Course, Grade, LoginAttempt, Submission
 from ..notify import notify

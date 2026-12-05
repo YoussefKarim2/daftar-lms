@@ -5,10 +5,10 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.models import User
-from accounts.permissions import staff_required
 
-from ..access import require_manager, teaches
-from ..audit import record
+from security.access import require_manager, staff_required, teaches
+from security.audit import record
+
 from ..forms import AddStudentForm
 from ..models import AttendanceRecord, Course, Enrolment, Grade, QuizAttempt, Submission
 from ..notify import notify

@@ -7,7 +7,7 @@ from django.core.files.uploadedfile import UploadedFile
 
 from accounts.models import User
 
-from . import antivirus
+from security import antivirus
 from .models import Announcement, Assignment, AttendanceSession, Course, Grade, Material, Question, Quiz, Submission
 
 # Input validation follows the OWASP cheat sheet: allow-list what is accepted
