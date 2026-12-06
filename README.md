@@ -144,6 +144,19 @@ These belong to the network and are specified in section 3.3 of the report.
 
 ClamAV, nginx rate limiting and the encrypted backups are already set up by `deploy/setup.sh`.
 
+## Hosted demo (Railway)
+
+The `Dockerfile` and `deploy/railway_start.sh` run the app on Railway. This is a smaller
+set-up than the campus server in `deploy/setup.sh`:
+
+- Railway handles HTTPS and sets `X-Real-IP`, which the app trusts with `DJANGO_BEHIND_PROXY=1`.
+- Add a volume mounted at `/data`. The database, uploads, audit log and keys live there.
+- On first start the script creates `DJANGO_SECRET_KEY`, `DJANGO_FIELD_KEY` and the JWT
+  signing key in `/data`, so no secret is typed into the dashboard or stored in git.
+- Demo accounts get a random password, printed once in the first deploy log.
+- There is no nginx (the Django rate limit still applies) and no ClamAV, so uploads are
+  checked by type and size but not virus-scanned.
+
 ## Server configuration
 
 `deploy/setup.sh` holds the production settings the report cites in Appendix B: nginx with TLS and a shared login rate limit, a default-deny host firewall (ports 80 and 443 only), gunicorn, ClamAV for uploads, a nightly encrypted backup (`deploy/backup.sh`), a JWT signing key and random secrets in `/opt/daftar/.env`. Usage on an Ubuntu server: `bash deploy/setup.sh <site name> <email>`. Keep `/etc/daftar/backup.pass` somewhere safe off the server: without it the backups cannot be opened.

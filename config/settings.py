@@ -21,17 +21,20 @@ if not DEBUG and not ("DJANGO_SECRET_KEY" in os.environ and "DJANGO_FIELD_KEY" i
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
 # Set on the live server, where nginx forwards requests to Django.
 BEHIND_PROXY = os.environ.get("DJANGO_BEHIND_PROXY", "0") == "1"
+# Where the database, logs, uploads and keys are kept. On Railway this is the mounted
+# volume (/data), so nothing is lost when the app is redeployed.
+DATA_DIR = Path(os.environ.get("DJANGO_DATA_DIR", BASE_DIR))
 HTTPS = os.environ.get("DJANGO_HTTPS", "1") == "1"
 
 # RSA key that signs API access tokens. On a laptop one is made on first use;
 # the live server must be given one (deploy/setup.sh creates it).
-JWT_PRIVATE_KEY_FILE = os.environ.get("DJANGO_JWT_KEY_FILE", str(BASE_DIR / "keys" / "jwt_private.pem"))
+JWT_PRIVATE_KEY_FILE = os.environ.get("DJANGO_JWT_KEY_FILE", str(DATA_DIR / "keys" / "jwt_private.pem"))
 JWT_MAKE_DEV_KEY = DEBUG
 REFRESH_COOKIE_NAME = "refresh_token"
 PWNED_CHECK = os.environ.get("DJANGO_PWNED_CHECK", "0") == "1"  # breached-password check, needs internet
 CLAMAV_SOCKET = os.environ.get("DJANGO_CLAMAV_SOCKET", "")  # e.g. /var/run/clamav/clamd.ctl
-QUARANTINE_DIR = BASE_DIR / "quarantine"
-BACKUP_STATUS_FILE = BASE_DIR / "logs" / "backup_status"  # written by deploy/backup.sh
+QUARANTINE_DIR = DATA_DIR / "quarantine"
+BACKUP_STATUS_FILE = DATA_DIR / "logs" / "backup_status"  # written by deploy/backup.sh
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -55,6 +58,9 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "security.headers.SecurityHeadersMiddleware",
+    # Serves CSS where there is no nginx (Railway). Placed after the header middleware
+    # so static files still get CSP, HSTS and nosniff.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "security.firewall.WafMiddleware",
     "security.rate_limit.RateLimitMiddleware",
     "security.sessions.SessionGuardMiddleware",
@@ -88,7 +94,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": DATA_DIR / "db.sqlite3",
     }
 }
 
@@ -130,11 +136,11 @@ USE_TZ = True
 STATIC_URL = "static/"
 
 STATICFILES_DIRS = [BASE_DIR / "static"]
-STATIC_ROOT = BASE_DIR / "staticfiles"  # collectstatic copies files here for nginx
+STATIC_ROOT = BASE_DIR / "staticfiles"  # collectstatic copies files here for nginx or WhiteNoise
 
 # Audit events also go to logs/audit.jsonl, one JSON object per line.
-(BASE_DIR / "logs").mkdir(exist_ok=True)
-AUDIT_JSONL = BASE_DIR / "logs" / "audit.jsonl"
+(DATA_DIR / "logs").mkdir(parents=True, exist_ok=True)
+AUDIT_JSONL = DATA_DIR / "logs" / "audit.jsonl"
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -145,7 +151,7 @@ LOGGING = {
 # Uploads live here, but no URL serves this folder: files only leave through views
 # that check who is asking.
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = DATA_DIR / "media"
 
 AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "login"

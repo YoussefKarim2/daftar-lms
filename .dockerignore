@@ -1,0 +1,11 @@
+.git
+__pycache__
+*.pyc
+db.sqlite3
+media/
+logs/
+keys/
+quarantine/
+staticfiles/
+.env
+evidence/
