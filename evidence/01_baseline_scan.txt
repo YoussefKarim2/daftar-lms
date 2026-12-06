@@ -1,4 +1,4 @@
-# Baseline SAST + code review — 2026-11-29
+# Baseline SAST + code review (2026-11-29)
 
 ## Bandit
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Daftar-Demo-2026!'

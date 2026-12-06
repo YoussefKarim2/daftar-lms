@@ -27,8 +27,6 @@ def device_fingerprint(request):
 
 
 class SessionGuardMiddleware:
-    # Session hijacking defences (SRS M06-05, M06-06): bind the session to the device
-    # it was created on, and end it after 8 hours whatever the activity.
     def __init__(self, get_response):
         self.get_response = get_response
 

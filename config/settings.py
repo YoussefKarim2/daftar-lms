@@ -19,7 +19,7 @@ if not DEBUG and not ("DJANGO_SECRET_KEY" in os.environ and "DJANGO_FIELD_KEY" i
     raise ImproperlyConfigured("Set DJANGO_SECRET_KEY and DJANGO_FIELD_KEY before running with DJANGO_DEBUG=0.")
 
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
-# Set on the live server, where nginx forwards requests to Django.
+# Set on the live server, where nginx (or Railway) forwards requests to Django.
 BEHIND_PROXY = os.environ.get("DJANGO_BEHIND_PROXY", "0") == "1"
 # Where the database, logs, uploads and keys are kept. On Railway this is the mounted
 # volume (/data), so nothing is lost when the app is redeployed.

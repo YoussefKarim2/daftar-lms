@@ -19,8 +19,6 @@ def json_strings(body, skip):
 
 
 class WafMiddleware:
-    # A small web application firewall. It reads every request before Django
-    # hands it to a view and drops the ones that match a known attack pattern.
     # Lecture 5 calls this a blacklist: block what is known to be bad. It sits
     # in front of the real fixes (ORM queries, bleach, upload allow-lists), it
     # does not replace them. Lab 4 puts a WAF on each host for the same reason.

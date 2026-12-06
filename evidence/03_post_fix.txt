@@ -1,4 +1,4 @@
-# Post-hardening evidence — 2026-11-29
+# Post-hardening evidence (2026-11-29)
 
 ## 1. Django security test suite
 Ran 7 tests in 2.203s

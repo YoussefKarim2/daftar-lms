@@ -11,9 +11,9 @@ from lms.models import AuditEvent
 
 
 def client_ip(request):
-    # On the live server nginx sits in front of Django, so REMOTE_ADDR is always
-    # nginx itself. nginx overwrites X-Real-IP with the visitor's address, so it
-    # is only trusted when DJANGO_BEHIND_PROXY is set.
+    # Behind a proxy (nginx on the campus server, Railway's edge on the demo)
+    # REMOTE_ADDR is the proxy, not the visitor. Both proxies overwrite X-Real-IP
+    # with the real address, so it is trusted only when DJANGO_BEHIND_PROXY is set.
     if settings.BEHIND_PROXY:
         return request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR")
     return request.META.get("REMOTE_ADDR")
