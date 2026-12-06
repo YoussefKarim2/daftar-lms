@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 # Build step runs with DEBUG on only so settings load without the secrets.
-RUN DJANGO_DEBUG=1 python manage.py collectstatic --noinput -v0 \
+RUN DJANGO_DEBUG=1 DJANGO_DATA_DIR=/tmp/build python manage.py collectstatic --noinput -v0 \
     && useradd --system --no-create-home app \
     && mkdir -p /data && chown app /data
 

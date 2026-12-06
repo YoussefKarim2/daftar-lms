@@ -5,7 +5,7 @@ set -e
 umask 077              # files the app creates are readable by the app user only
 export HOME=/tmp       # gunicorn keeps a control socket in HOME; /root is not ours
 
-chown app /data
+chown -R app /data      # the volume, and anything the image build left in it
 run() { setpriv --reuid=app --regid=app --clear-groups "$@"; }
 
 # Secrets are made once and kept on the volume, so they never sit in git or in
