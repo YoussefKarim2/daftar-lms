@@ -1,0 +1,19 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Something went wrong | Daftar LMS</title>
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+  {# Standalone on purpose: on a server error nothing about the request or user can be trusted. #}
+  <main class="narrow">
+    <div class="card blocked">
+      <h1>Something went wrong</h1>
+      <p>The page could not be loaded. Nothing you entered has been shown to anyone else. Please try again in a minute.</p>
+      <a class="btn btn-secondary" href="/">Back to Daftar</a>
+    </div>
+  </main>
+</body>
+</html>

@@ -38,7 +38,7 @@ Every account must use two-step login. On first sign-in you are asked to scan a 
 | `lms/views/` | One file per feature: courses, assignments, participants and reports, grades, approvals, quizzes, attendance, notifications |
 | `lms/forms.py` | Input validation for every form, including upload checks |
 | `lms/management/commands/verify_audit.py` | Re-checks the audit log hash chain |
-| `lms/tests.py` | 102 security tests |
+| `lms/tests.py` | 105 security tests |
 | `deploy/` | `setup.sh` (live server), `backup.sh` (encrypted, restore-tested backups) |
 | `tools/` | `check_live.py` (checks the running site against the requirements), load test, OWASP ZAP scan and replay scripts |
 | `evidence/` | Scan logs and test results used in the report; `evidence/README.md` says what each file shows |
@@ -63,7 +63,7 @@ For production, set `DJANGO_SECRET_KEY`, `DJANGO_FIELD_KEY`, `DJANGO_DEBUG=0` an
 
 ## Security features
 
-Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test`, 102 tests).
+Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test`, 105 tests).
 
 | # | Security feature | Threat it stops (OWASP Top 10:2025) | Tool / technique | Where in the code | Proof |
 |---|---|---|---|---|---|
@@ -116,7 +116,7 @@ Full scan output: `evidence/04_vulnerability_scans.txt`.
 |---|---|---|
 | Bandit | Static analysis (SAST) of the Python code | Found the SQL injection (B608) in the baseline; 0 medium or high issues in the final build |
 | pyflakes | Finds unused imports and dead code | Clean |
-| Django test runner | Attacker-style tests run against the app through its test client | 102 tests pass |
+| Django test runner | Attacker-style tests run against the app through its test client | 105 tests pass |
 | OWASP ZAP 2.16 | Baseline, active and signed-in scans of the production layout | 3 issues found and fixed; final scans 0 High, Medium or Low |
 | Replay scripts (`tools/zap/replay.py`) | IDOR, stolen cookie, cross-course API read, refresh-token reuse | All refused and logged |
 | ClamAV | Real daemon scanning clean and EICAR test files | EICAR quarantined, also inside a .docx |

@@ -25,3 +25,7 @@ POST /api/auth/token/ -> 200
   JWT header: {'alg': 'RS256', 'typ': 'JWT'}
   JWT claims: {'iss': 'daftar', 'aud': 'daftar-api', 'sub': '8', 'role': 'student', 'iat': 1796504728, 'nbf': 1796504728, 'exp': 1796505328, 'jti': '96441359-e21a-470e-b096-ce11f7922261', 'pwd': '6b32a2e38bcf0c3c'}  lifetime: 600 s
   Response body keys: ['access_token', 'token_type', 'expires_in'] (refresh token is only in the cookie)
+
+Note (6 December 2026): Referrer-Policy was changed to same-origin after this capture.
+no-referrer made Chrome send "Origin: null" with forms, so Django's CSRF check refused
+browser sign-ins. See 13_live_requirements_check.txt.

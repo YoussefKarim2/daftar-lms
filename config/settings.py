@@ -174,7 +174,10 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_AGE = 15 * 60
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_ABSOLUTE_SECONDS = 8 * 60 * 60
-SECURE_REFERRER_POLICY = "no-referrer"
+# same-origin: other sites never see our addresses (which can hold course and grade ids).
+# Not "no-referrer": under that policy Chrome sends "Origin: null" with every form, and
+# Django's CSRF check then refuses all sign-ins (found when testing in a real browser).
+SECURE_REFERRER_POLICY = "same-origin"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB request limit, same as the upload limit
 
 # Live server only. HTTPS everywhere and HSTS (TLS, Lectures 7 and 8). DJANGO_HTTPS=0

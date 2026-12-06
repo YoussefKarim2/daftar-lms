@@ -1,7 +1,8 @@
-Daftar LMS - live requirements check, 5 December 2026
+Daftar LMS - live requirements check, 6 December 2026
 Production layout: nginx + TLS 1.3 + gunicorn, DEBUG off. Script: tools/check_live.py
+Logins are posted with an Origin header, the way a browser sends them.
 
-PASS  M05-04       Security headers present  CSP, X-Frame-Options DENY, nosniff, no-referrer
+PASS  M05-04       Security headers present  CSP, X-Frame-Options DENY, nosniff, same-origin referrer
 PASS  M07-01       HTTPS enforced with HSTS  max-age=31536000; includeSubDomains; preload
 PASS  M06-02       Cookie flags  __Host-, HttpOnly, Secure, SameSite=Strict, Path=/
 PASS  M01-06       Password alone does not open pages  /accounts/mfa/setup/
@@ -24,5 +25,9 @@ PASS  M08-02       Login page rate-limited (HTTP 429)  7 of 12 refused
 19 of 19 checks passed
 
 manage.py check --deploy: System check identified no issues (0 silenced).
-manage.py verify_audit:  Audit log intact: 405 events, last hash 5f15a6b786218b1b
-manage.py test:          Ran 102 tests, OK
+manage.py verify_audit:  Audit log intact: 462 events, last hash c10bd123a3a7a0f9
+manage.py test:          Ran 105 tests, OK
+
+Change since the 5 December run: Referrer-Policy is now same-origin. Under no-referrer,
+Chrome sent "Origin: null" with the login form and Django's CSRF check refused every
+browser sign-in (found in a real-browser test; covered by BrowserFormTests).

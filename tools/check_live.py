@@ -53,8 +53,8 @@ r = s.get(BASE + "/accounts/login/")
 h = r.headers
 check("M05-04", "Security headers present",
       "default-src 'self'" in h.get("Content-Security-Policy", "") and h.get("X-Frame-Options") == "DENY"
-      and h.get("X-Content-Type-Options") == "nosniff" and h.get("Referrer-Policy") == "no-referrer",
-      "CSP, X-Frame-Options DENY, nosniff, no-referrer")
+      and h.get("X-Content-Type-Options") == "nosniff" and h.get("Referrer-Policy") == "same-origin",
+      "CSP, X-Frame-Options DENY, nosniff, same-origin referrer")
 check("M07-01", "HTTPS enforced with HSTS", "max-age=31536000" in h.get("Strict-Transport-Security", ""),
       h.get("Strict-Transport-Security", "missing"))
 cookie = r.raw.headers.getlist("Set-Cookie")[0]
@@ -65,7 +65,7 @@ check("M06-02", "Cookie flags", all(f in cookie for f in ("__Host-", "HttpOnly",
 s = session()
 s.get(BASE + "/accounts/login/")
 s.post(BASE + "/accounts/login/", data={"username": "bart", "password": "Daftar-Demo-2026!",
-       "csrfmiddlewaretoken": s.cookies.get("__Host-csrftoken")}, headers={"Referer": BASE + "/accounts/login/"})
+       "csrfmiddlewaretoken": s.cookies.get("__Host-csrftoken")}, headers={"Origin": BASE, "Referer": BASE + "/accounts/login/"})
 first_id = s.cookies.get("__Host-sessionid")
 r = s.get(BASE + "/grades/")
 check("M01-06", "Password alone does not open pages", "/accounts/mfa/" in r.url, r.url.replace(BASE, ""))
@@ -124,10 +124,10 @@ guess.get(BASE + "/accounts/login/")
 for _ in range(5):
     time.sleep(2.5)
     guess.post(BASE + "/accounts/login/", data={"username": "milhouse", "password": "wrong",
-               "csrfmiddlewaretoken": guess.cookies.get("__Host-csrftoken")}, headers={"Referer": BASE + "/accounts/login/"})
+               "csrfmiddlewaretoken": guess.cookies.get("__Host-csrftoken")}, headers={"Origin": BASE, "Referer": BASE + "/accounts/login/"})
 time.sleep(2.5)
 r = guess.post(BASE + "/accounts/login/", data={"username": "milhouse", "password": "Daftar-Demo-2026!",
-               "csrfmiddlewaretoken": guess.cookies.get("__Host-csrftoken")}, headers={"Referer": BASE + "/accounts/login/"})
+               "csrfmiddlewaretoken": guess.cookies.get("__Host-csrftoken")}, headers={"Origin": BASE, "Referer": BASE + "/accounts/login/"})
 check("M08-02", "Account locked after 5 wrong passwords", "Too many failed" in r.text)
 codes = [session().get(BASE + "/accounts/login/").status_code for _ in range(12)]
 check("M08-02", "Login page rate-limited (HTTP 429)", 429 in codes, f"{codes.count(429)} of 12 refused")

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Access denied | Daftar LMS{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card blocked">
+    <h1>You can't open this page</h1>
+    <p>Your account doesn't have access to it. Grades, coursework and course tools are only open to the people they belong to.</p>
+    <p class="muted">The attempt has been written to the audit log. If you think you should have access, ask your course teacher or the site administrator.</p>
+    <a class="btn btn-secondary" href="{% url 'dashboard' %}">Back to the dashboard</a>
+  </div>
+</div>
+{% endblock %}

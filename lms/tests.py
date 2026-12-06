@@ -414,6 +414,30 @@ class LiveSettingsTests(SimpleTestCase):
         self.assertIn("DJANGO_FIELD_KEY", result.stderr)
 
 
+class BrowserFormTests(TestCase):
+    # A browser posts its forms with an Origin header. This failed on the live server
+    # while Referrer-Policy was no-referrer, because Chrome then sends "Origin: null".
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.get("/accounts/login/")
+        self.token = self.client.cookies[settings.CSRF_COOKIE_NAME].value
+
+    def post_login(self, origin):
+        return self.client.post("/accounts/login/", {"csrfmiddlewaretoken": self.token, "username": "nobody",
+                                                     "password": "x"}, HTTP_ORIGIN=origin)
+
+    def test_policy_keeps_the_origin_header(self):
+        self.assertEqual(self.client.get("/accounts/login/")["Referrer-Policy"], "same-origin")
+
+    @override_settings(DEBUG=False)
+    def test_error_pages_use_the_site_layout(self):
+        self.assertContains(self.client.get("/no-such-page/"), "Page not found", status_code=404)
+
+    def test_same_site_form_passes_csrf_and_null_origin_does_not(self):
+        self.assertEqual(self.post_login("http://testserver").status_code, 200)
+        self.assertEqual(self.post_login("null").status_code, 403)
+
+
 class SessionHijackTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("lisa", password=PASSWORD, role=User.STUDENT, university_id="S1")
