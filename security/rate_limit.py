@@ -26,8 +26,11 @@ class RateLimitMiddleware:
         self.get_response = get_response
         self.hits = {}
 
+    # The public transcript check has a different id in every address, so match its start.
+    WATCH_PREFIXES = ("/transcripts/verify/",)
+
     def __call__(self, request):
-        if request.path in self.WATCH:
+        if request.path in self.WATCH or request.path.startswith(self.WATCH_PREFIXES):
             ip = client_ip(request) or "?"
             now = time.time()
             recent = [t for t in self.hits.get(ip, []) if now - t < self.WINDOW]

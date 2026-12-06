@@ -1,0 +1,28 @@
+Daftar LMS - P3 features (SRS M04-02 signed transcripts, M10-03 automatic alerts), 6 December 2026
+Production layout: nginx + TLS 1.3 + gunicorn, DEBUG off, driven through Chromium and tools/check_live.py
+
+1. Signed transcript (security/signing.py, lms/views/transcripts.py)
+   Bart issued a transcript in the browser: id 310e3112-1055-44d8-88a2-df98fbe09baa
+   Public check page, signed out: "Valid transcript"
+   Offline check of the downloaded file with only the public key:
+   $ python tools/verify_transcript.py transcript.json public-key.pem
+   VALID: signed by Simpsons University
+   Bart Simpson S3001 issued 2026-12-06T21:18:51+00:00
+     KH6000  52.00  Security
+   Same file with the name changed from Bart to Nelson:
+   NOT VALID: the file was changed or not signed by this key
+   A grade edited directly in the database: the check page shows "Not valid" and logs
+   transcript_verify_failed (SignedTranscriptTests).
+
+2. Automatic alerts (security/alerts.py)
+   Alerts raised on the test server, from the security_alert rows of the audit log:
+   21:19 probing: 127.0.0.1: 10 refused or blocked requests in 10 minutes
+   21:21 token_replay: bart: session_hijack_blocked from 127.0.0.1
+   21:21 token_replay: lisa: refresh_reuse_detected from 127.0.0.1
+   The two token_replay alerts came from check_live.py's own replay and stolen-cookie attacks.
+   The probing alert came from 11 forbidden pages opened as lisa. Every admin got a notification
+   and the alert shows on the security dashboard (report Appendix D).
+   Unit tests cover all five rules, including the 30-minute de-duplication (SecurityAlertTests).
+
+manage.py test: Ran 118 tests, OK
+check_live.py: 19 of 19 checks passed after these changes

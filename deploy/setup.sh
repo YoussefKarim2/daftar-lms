@@ -50,8 +50,11 @@ fi
 # RSA key that signs API tokens, readable only by the app user.
 sudo mkdir -p "$APP/keys"
 [ -f "$APP/keys/jwt_private.pem" ] || sudo openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$APP/keys/jwt_private.pem"
+# Ed25519 key that signs transcripts. Keep a copy offline: old transcripts can only be
+# checked against the key that signed them.
+[ -f "$APP/keys/transcript_ed25519.pem" ] || sudo openssl genpkey -algorithm ED25519 -out "$APP/keys/transcript_ed25519.pem"
 sudo chown -R daftar:www-data "$APP"
-sudo chmod 600 "$APP/.env" "$APP/keys/jwt_private.pem"
+sudo chmod 600 "$APP/.env" "$APP/keys/jwt_private.pem" "$APP/keys/transcript_ed25519.pem"
 run() { sudo -u daftar bash -c "set -a; . $APP/.env; set +a; cd $APP; .venv/bin/python manage.py $*"; }
 run migrate --noinput
 run collectstatic --noinput

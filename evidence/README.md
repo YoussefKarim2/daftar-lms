@@ -13,6 +13,7 @@ Raw output from the security tests in the report (section 5). Each file says at 
 | `11_antivirus.txt` | ClamAV with a clean file, the EICAR test file and EICAR hidden in a .docx | T-14 |
 | `12_backup_and_audit_chain.txt` | Encrypted backup run, wrong-key and tamper tests, audit log tamper tests | T-16 |
 | `13_live_requirements_check.txt` | 19 requirement checks against the running site, all passing, plus the browser sign-in fix (T-21) | 5.2, Section 7 |
+| `14_p3_features.txt` | Signed transcript checked online and offline, tampered copy rejected; alerts raised by real attacks | T-22, T-23, Section 7 |
 | `zap/` | The full ZAP HTML reports | T-06 to T-09 |
 
 Numbers 05 to 08 are not used; the files kept their original names so the report references stay valid.

@@ -30,6 +30,8 @@ HTTPS = os.environ.get("DJANGO_HTTPS", "1") == "1"
 # the live server must be given one (deploy/setup.sh creates it).
 JWT_PRIVATE_KEY_FILE = os.environ.get("DJANGO_JWT_KEY_FILE", str(DATA_DIR / "keys" / "jwt_private.pem"))
 JWT_MAKE_DEV_KEY = DEBUG
+# Ed25519 key that signs transcripts (security/signing.py). Same handling as the JWT key.
+TRANSCRIPT_KEY_FILE = os.environ.get("DJANGO_TRANSCRIPT_KEY_FILE", str(DATA_DIR / "keys" / "transcript_ed25519.pem"))
 REFRESH_COOKIE_NAME = "refresh_token"
 PWNED_CHECK = os.environ.get("DJANGO_PWNED_CHECK", "0") == "1"  # breached-password check, needs internet
 CLAMAV_SOCKET = os.environ.get("DJANGO_CLAMAV_SOCKET", "")  # e.g. /var/run/clamav/clamd.ctl

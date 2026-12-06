@@ -9,6 +9,8 @@ from django.core.exceptions import PermissionDenied
 
 from lms.models import AuditEvent
 
+from . import alerts
+
 
 def client_ip(request):
     # Behind a proxy (nginx on the campus server, Railway's edge on the demo)
@@ -39,6 +41,7 @@ def record(request, action, detail=""):
         "role": event.role, "action": action, "resource": detail[:200],
         "ip": event.ip_address, "outcome": event.outcome, "hash": event.entry_hash,
     }))
+    alerts.check(event)
 
 
 class DeniedRequestLogMiddleware:

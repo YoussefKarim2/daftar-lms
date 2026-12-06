@@ -333,3 +333,11 @@ input[type=file]::file-selector-button {
 .blocked { border-top: 4px solid var(--bad); }
 .codes { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 1rem 0 1.4rem; }
 .codes code { display: block; text-align: center; font-size: 1.05rem; padding: 0.45rem; }
+
+/* Signed transcripts */
+form.inline { display: inline; }
+.verified { border-top: 4px solid var(--ok); }
+.transcript-check { display: flex; gap: 20px; align-items: flex-start; margin-top: 16px; }
+.transcript-check img { flex: none; background: #fff; }
+code.wrap { word-break: break-all; }
+.alert-row td:first-child { white-space: nowrap; }

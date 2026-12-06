@@ -1,6 +1,5 @@
-# Grades, transcript export, student search, the audit log page and the security dashboard.
+# Grades, student search, the audit log page and the security dashboard.
 
-import csv
 from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
 
@@ -10,7 +9,6 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -28,23 +26,8 @@ from ..notify import notify
 def my_grades(request):
     # Students only ever see grades an approver has published.
     grades = Grade.objects.filter(student=request.user, status=Grade.PUBLISHED).select_related("course")
-    return render(request, "lms/my_grades.html", {"grades": grades})
-
-
-@login_required
-def my_transcript(request):
-    # CSV of published grades (SRS M04-01). A cell starting with = + - or @ would run as a
-    # formula in Excel, so such values get a leading quote (CSV injection, OWASP).
-    grades = Grade.objects.filter(student=request.user, status=Grade.PUBLISHED).select_related("course")
-    response = HttpResponse(content_type="text/csv")
-    response["Content-Disposition"] = 'attachment; filename="transcript.csv"'
-    writer = csv.writer(response)
-    writer.writerow(["Course code", "Course title", "Score", "Feedback"])
-    for grade in grades:
-        row = [grade.course.code, grade.course.title, grade.score, grade.feedback]
-        writer.writerow(["'" + c if isinstance(c, str) and c[:1] in "=+-@" else c for c in row])
-    record(request, "transcript_export", request.user.username)
-    return response
+    transcripts = request.user.transcripts.all()[:5]
+    return render(request, "lms/my_grades.html", {"grades": grades, "transcripts": transcripts})
 
 
 @login_required
@@ -54,6 +37,7 @@ def grade_detail(request, grade_id):
     own = grade.student_id == request.user.id and grade.status == Grade.PUBLISHED
     if not (own or teaches(request.user, grade.course) or request.user.role == User.APPROVER):
         raise PermissionDenied("You may only view your own published grade.")
+    record(request, "grade_view", f"grade {grade.id}")  # feeds the grade-scraping alert
     return render(request, "lms/grade_detail.html", {"grade": grade})
 
 
@@ -143,14 +127,16 @@ def security_dashboard(request):
         "active_sessions": Session.objects.filter(expire_date__gt=timezone.now()).count(),
         "rbac_denials": recent.filter(action__in=["rbac_denied", "api_rbac_denied"]).count(),
         "waf_blocks": recent.filter(action="waf_block").count(),
+        "alerts": recent.filter(action="security_alert").count(),
     }
     top_ips = (
         recent.filter(outcome="denied").exclude(ip_address=None)
         .values("ip_address").annotate(total=Count("id")).order_by("-total")[:5]
     )
     denied = recent.filter(outcome="denied").select_related("actor")[:15]
+    alerts = recent.filter(action="security_alert")[:10]
     return render(request, "lms/security_dashboard.html", {
-        "counts": counts, "top_ips": top_ips, "denied": denied, "backup": backup_status(),
+        "counts": counts, "top_ips": top_ips, "denied": denied, "alerts": alerts, "backup": backup_status(),
     })
 
 

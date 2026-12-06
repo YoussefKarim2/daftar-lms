@@ -10,3 +10,5 @@
 #   tokens.py      API tokens (RS256, refresh rotation)
 #   antivirus.py   ClamAV scan of uploads
 #   audit.py       audit log, client IP, 403 logging
+#   alerts.py      automatic alerts from the audit log (P3)
+#   signing.py     Ed25519 signatures on transcripts (P3)

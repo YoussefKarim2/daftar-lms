@@ -35,10 +35,10 @@ Every account must use two-step login. On first sign-in you are asked to scan a 
 | `security/` | **All the security code, one file per control** (see the list below) |
 | `accounts/views.py`, `accounts/privacy.py` | Sign-up, sign-in, two-step login, password change, user management, GDPR pages |
 | `api/views.py` | JSON API for the mobile client |
-| `lms/views/` | One file per feature: courses, assignments, participants and reports, grades, approvals, quizzes, attendance, notifications |
+| `lms/views/` | One file per feature: courses, assignments, participants and reports, grades, transcripts, approvals, quizzes, attendance, notifications |
 | `lms/forms.py` | Input validation for every form, including upload checks |
 | `lms/management/commands/verify_audit.py` | Re-checks the audit log hash chain |
-| `lms/tests.py` | 105 security tests |
+| `lms/tests.py` | 118 security tests |
 | `deploy/` | `setup.sh` (live server), `backup.sh` (encrypted, restore-tested backups) |
 | `tools/` | `check_live.py` (checks the running site against the requirements), load test, OWASP ZAP scan and replay scripts |
 | `evidence/` | Scan logs and test results used in the report; `evidence/README.md` says what each file shows |
@@ -58,12 +58,14 @@ Inside `security/`:
 | `tokens.py` | API tokens: RS256, 10-minute lifetime, refresh rotation |
 | `antivirus.py` | ClamAV scan of uploads |
 | `audit.py` | Audit log, client IP, logging of every 403 |
+| `alerts.py` | Automatic alerts from the audit log: token replay, impossible travel, grade scraping, password spraying, probing (P3) |
+| `signing.py` | Ed25519 digital signatures on transcripts (P3) |
 
 For production, set `DJANGO_SECRET_KEY`, `DJANGO_FIELD_KEY`, `DJANGO_DEBUG=0` and `DJANGO_ALLOWED_HOSTS` (see `.env.example`).
 
 ## Security features
 
-Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test`, 105 tests).
+Each control below is in the code and, where it can be, covered by an automated test (`python manage.py test`, 118 tests).
 
 | # | Security feature | Threat it stops (OWASP Top 10:2025) | Tool / technique | Where in the code | Proof |
 |---|---|---|---|---|---|
@@ -103,10 +105,12 @@ Each control below is in the code and, where it can be, covered by an automated 
 | 34 | Breached-password check | Passwords already leaked elsewhere (A07) | Have I Been Pwned range API (only 5 hash characters leave the server); on with DJANGO_PWNED_CHECK=1 | `security/passwords.py` | Live server only |
 | 35 | Teacher search scope | Teachers browsing every student (A01) | Search limited to students on the teacher's own courses | `lms/views/grades.py` | test_teacher_only_finds_own_students |
 | 36 | GDPR rights | Right of access and erasure (GDPR Art. 15, 17) | JSON export of the user's data; erasure request approved by an admin, which anonymises the account but keeps grades | `accounts/privacy.py` | PrivacyAndAuditTests |
-| 37 | Transcript export | Spreadsheet formula injection (A05) | CSV of the student's own published grades; cells starting with = + - @ get a leading quote | `lms/views/grades.py` | test_transcript_csv_has_published_grade_and_no_formula |
+| 37 | Transcript export | Spreadsheet formula injection (A05) | CSV of the student's own published grades; cells starting with = + - @ get a leading quote | `lms/views/transcripts.py` | test_transcript_csv_has_published_grade_and_no_formula |
 | 38 | Security dashboard | Attacks going unseen | Failed logins, active sessions, 403s, WAF blocks, top addresses, last verified backup | `lms/views/grades.py` | test_dashboard_shows_backup_status |
 | 39 | Encrypted backups | Ransomware and disk loss | Daily GPG AES-256 archive, restored and integrity-checked on every run, status shown on the dashboard | `deploy/backup.sh` | evidence/12_backup_and_audit_chain.txt |
 | 40 | No caching of signed-in pages | Grades left in a shared or browser cache | Cache-Control: no-store when signed in | `security/headers.py` | test_signed_in_pages_are_not_cached |
+| 41 | Signed transcripts (P3, SRS M04-02) | Forged or edited transcripts | Ed25519 signature over the exact transcript text, QR code to a public check page, public key and an offline checker (`tools/verify_transcript.py`) | `security/signing.py`, `lms/views/transcripts.py` | SignedTranscriptTests (7 tests) |
+| 42 | Automatic security alerts (P3, SRS M10-03) | Attacks noticed too late | Rules on every audit event: refresh-token replay or stolen cookie, impossible travel, grade scraping, password spraying, repeated probing; admins notified, dashboard panel, SIEM line tagged "alert" | `security/alerts.py` | SecurityAlertTests (6 tests) |
 
 ## Testing tools
 
@@ -116,7 +120,7 @@ Full scan output: `evidence/04_vulnerability_scans.txt`.
 |---|---|---|
 | Bandit | Static analysis (SAST) of the Python code | Found the SQL injection (B608) in the baseline; 0 medium or high issues in the final build |
 | pyflakes | Finds unused imports and dead code | Clean |
-| Django test runner | Attacker-style tests run against the app through its test client | 105 tests pass |
+| Django test runner | Attacker-style tests run against the app through its test client | 118 tests pass |
 | OWASP ZAP 2.16 | Baseline, active and signed-in scans of the production layout | 3 issues found and fixed; final scans 0 High, Medium or Low |
 | Replay scripts (`tools/zap/replay.py`) | IDOR, stolen cookie, cross-course API read, refresh-token reuse | All refused and logged |
 | ClamAV | Real daemon scanning clean and EICAR test files | EICAR quarantined, also inside a .docx |

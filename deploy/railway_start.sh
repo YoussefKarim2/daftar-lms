@@ -33,6 +33,15 @@ open('/data/keys/jwt_private.pem', 'wb').write(k.private_bytes(s.Encoding.PEM, s
     chmod 600 /data/keys/jwt_private.pem
 fi
 
+# Ed25519 key that signs transcripts (security/signing.py), made once the same way.
+if [ ! -f /data/keys/transcript_ed25519.pem ]; then
+    run python -c "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives import serialization as s
+k = Ed25519PrivateKey.generate()
+open('/data/keys/transcript_ed25519.pem', 'wb').write(k.private_bytes(s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption()))"
+    chmod 600 /data/keys/transcript_ed25519.pem
+fi
+
 run python manage.py migrate --noinput -v0
 
 # Demo accounts on the first start only, with a random password (never the one in

@@ -142,6 +142,19 @@ class AuditEvent(models.Model):
         return f"{self.created_at:%Y-%m-%d %H:%M} {self.action}"
 
 
+class SignedTranscript(models.Model):
+    # One issued transcript (SRS M04-02). The id is a random UUID because it is also the
+    # verification link: whoever holds the paper copy can check it, nobody can guess others.
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="transcripts")
+    payload = models.TextField()  # the exact signed text (canonical JSON)
+    signature = models.CharField(max_length=100)
+    issued_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-issued_at"]
+
+
 class LoginAttempt(models.Model):
     username = models.CharField(max_length=150)
     ip_address = models.GenericIPAddressField(null=True)

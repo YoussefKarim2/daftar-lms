@@ -8,8 +8,16 @@
   <div class="stat"><b>{{ counts.active_sessions }}</b><span>Active sessions</span></div>
   <div class="stat"><b>{{ counts.rbac_denials }}</b><span>Access denied (403)</span></div>
   <div class="stat"><b>{{ counts.waf_blocks }}</b><span>WAF blocks</span></div>
+  <div class="stat"><b>{{ counts.alerts }}</b><span>Security alerts</span></div>
 </div>
 <p class="flash {% if backup.ok %}success{% else %}warning{% endif %}">{{ backup.text }}{% if not backup.ok %} The RPO is 24 hours, so check the backup job.{% endif %}</p>
+<h2>Security alerts</h2>
+<p class="muted">Raised automatically from the audit log: token replay, impossible travel, grade scraping, password spraying and repeated probing.</p>
+<table>
+  <tr><th>Time</th><th>Alert</th><th>IP</th></tr>
+  {% for alert in alerts %}<tr class="alert-row"><td>{{ alert.created_at|date:"H:i" }}</td><td>{{ alert.detail }}</td><td>{{ alert.ip_address|default:"-" }}</td></tr>
+  {% empty %}<tr><td colspan="3" class="muted">No alerts in the last day.</td></tr>{% endfor %}
+</table>
 <h2>Addresses with the most denied events</h2>
 <table>
   <tr><th>IP address</th><th>Denied events</th></tr>

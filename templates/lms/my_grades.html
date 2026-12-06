@@ -3,7 +3,15 @@
 {% block content %}
 <div class="pagehead">
   <h1>My grades</h1>
-  <a class="btn" href="{% url 'my_transcript' %}">Download transcript (CSV)</a>
+  <div>
+    <a class="btn btn-secondary" href="{% url 'my_transcript' %}">Download CSV</a>
+    {% if user.role == "student" %}
+    <form method="post" action="{% url 'transcript_issue' %}" class="inline">
+      {% csrf_token %}
+      <button class="btn" type="submit">Issue signed transcript</button>
+    </form>
+    {% endif %}
+  </div>
 </div>
 <table>
   <tr><th>Course</th><th>Score</th><th></th></tr>
@@ -17,4 +25,13 @@
   <tr><td colspan="3" class="muted">No grades published yet.</td></tr>
   {% endfor %}
 </table>
+{% if transcripts %}
+<h2>Signed transcripts you have issued</h2>
+<table>
+  <tr><th>Issued</th><th>Transcript id</th><th></th></tr>
+  {% for t in transcripts %}
+  <tr><td>{{ t.issued_at|date:"j M Y, H:i" }}</td><td><code>{{ t.id }}</code></td><td><a href="{% url 'transcript_view' t.id %}">Open</a></td></tr>
+  {% endfor %}
+</table>
+{% endif %}
 {% endblock %}

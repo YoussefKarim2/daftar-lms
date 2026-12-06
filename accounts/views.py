@@ -128,9 +128,9 @@ class ThrottledLoginView(auth_views.LoginView):
         return response
 
     def form_invalid(self, form):
-        LoginAttempt.objects.create(
-            username=self.request.POST.get("username", ""), ip_address=client_ip(self.request)
-        )
+        username = self.request.POST.get("username", "")
+        LoginAttempt.objects.create(username=username, ip_address=client_ip(self.request))
+        record(self.request, "login_failed", username)  # feeds the password-spraying alert
         return super().form_invalid(form)
 
 

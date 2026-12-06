@@ -40,6 +40,7 @@ from lms.models import (
     Question,
     Quiz,
     QuizAttempt,
+    SignedTranscript,
     Submission,
 )
 
@@ -1029,3 +1030,117 @@ class AntivirusTests(SimpleTestCase):
         self.check("essay.docx", b"PK\x03\x04 word document")
         with self.assertRaises(forms.ValidationError):
             self.check("essay.docx", b"MZ not a word file")
+
+
+class SignedTranscriptTests(TestCase):
+    # P3, SRS M04-02: transcripts signed with Ed25519 and checkable by anyone.
+    @classmethod
+    def setUpTestData(cls):
+        cls.teacher = User.objects.create_user("skinner", password=PASSWORD, role=User.INSTRUCTOR, university_id="T1")
+        cls.bart = User.objects.create_user("bart", password=PASSWORD, role=User.STUDENT, university_id="S1",
+                                            first_name="Bart", last_name="Simpson")
+        User.objects.create_user("lisa", password=PASSWORD, role=User.STUDENT, university_id="S2")
+        course = Course.objects.create(code="KH6000", title="Security", instructor=cls.teacher)
+        Grade.objects.create(course=course, student=cls.bart, score=72, graded_by=cls.teacher, status=Grade.PUBLISHED)
+
+    def issue(self):
+        sign_in(self.client, "bart")
+        response = self.client.post("/transcripts/issue/")
+        self.assertEqual(response.status_code, 302)
+        return SignedTranscript.objects.get(student=self.bart)
+
+    def test_signature_checks_out_and_any_change_breaks_it(self):
+        from security import signing
+        text = signing.canonical({"student": "Bart", "grades": [{"course": "KH6000", "score": "72"}]})
+        signature = signing.sign(text)
+        self.assertTrue(signing.verify(text, signature))
+        self.assertFalse(signing.verify(text.replace("72", "92"), signature))
+        self.assertTrue(signing.verify(text, signature, public_pem=signing.public_key_pem()))
+
+    def test_issue_needs_post(self):
+        sign_in(self.client, "bart")
+        self.assertEqual(self.client.get("/transcripts/issue/").status_code, 405)
+
+    def test_anyone_can_verify_without_signing_in(self):
+        transcript = self.issue()
+        self.client.logout()
+        response = self.client.get(f"/transcripts/verify/{transcript.id}/")
+        self.assertContains(response, "Valid transcript")
+        self.assertContains(response, "KH6000")
+
+    def test_grade_changed_in_the_database_shows_as_invalid(self):
+        transcript = self.issue()
+        SignedTranscript.objects.filter(pk=transcript.pk).update(payload=transcript.payload.replace('"72', '"92'))
+        response = self.client.get(f"/transcripts/verify/{transcript.id}/")
+        self.assertContains(response, "Not valid")
+        self.assertTrue(AuditEvent.objects.filter(action="transcript_verify_failed").exists())
+
+    def test_only_the_owner_opens_the_transcript_page(self):
+        transcript = self.issue()
+        self.assertContains(self.client.get(f"/transcripts/{transcript.id}/"), "Check this transcript")
+        sign_in(self.client, "lisa")
+        self.assertEqual(self.client.get(f"/transcripts/{transcript.id}/").status_code, 403)
+        self.assertEqual(self.client.get(f"/transcripts/{transcript.id}.json").status_code, 403)
+
+    def test_downloaded_file_verifies_offline_with_the_public_key(self):
+        transcript = self.issue()
+        signed = json.loads(self.client.get(f"/transcripts/{transcript.id}.json").content)
+        pem = self.client.get("/transcripts/public-key.pem").content.decode()
+        sys.path.insert(0, str(settings.BASE_DIR / "tools"))
+        from verify_transcript import check
+        self.assertTrue(check(signed, pem))
+        signed["payload"] = signed["payload"].replace("Bart", "Lisa")
+        self.assertFalse(check(signed, pem))
+
+    def test_unknown_id_is_not_found(self):
+        self.assertEqual(self.client.get("/transcripts/verify/00000000-0000-4000-8000-000000000000/").status_code, 404)
+
+
+class SecurityAlertTests(TestCase):
+    # P3, SRS M10-03: alerts raised automatically from the audit log.
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_user("admin1", password=PASSWORD, role=User.ADMIN, university_id="A1")
+        cls.bart = User.objects.create_user("bart", password=PASSWORD, role=User.STUDENT, university_id="S1")
+
+    def event(self, action, detail="", user=None, ip="203.0.113.5"):
+        from security.audit import record
+        request = RequestFactory().get("/", REMOTE_ADDR=ip)
+        request.user = user or type("Anon", (), {"is_authenticated": False})()
+        record(request, action, detail)
+
+    def alerts(self):
+        return list(AuditEvent.objects.filter(action="security_alert").values_list("detail", flat=True))
+
+    def test_refresh_token_replay_alerts_the_admins(self):
+        self.event("refresh_reuse_detected", "bart", user=self.bart)
+        self.assertEqual(len(self.alerts()), 1)
+        self.assertTrue(Notification.objects.filter(user=self.admin, message__contains="token replay").exists())
+
+    def test_password_spraying_alerts_once(self):
+        for name in ("bart", "lisa", "milhouse", "nelson", "martin", "ralph", "sherri"):
+            self.event("login_failed", name)
+        self.assertEqual(len([a for a in self.alerts() if a.startswith("password_spraying")]), 1)
+
+    def test_impossible_travel(self):
+        self.event("login_ok", user=self.bart, ip="10.1.2.3")
+        self.assertEqual(self.alerts(), [])
+        self.event("login_ok", user=self.bart, ip="172.16.9.9")
+        self.assertTrue(self.alerts()[0].startswith("impossible_travel: bart"))
+
+    def test_grade_scraping(self):
+        for n in range(19):
+            self.event("grade_view", f"grade {n}", user=self.bart)
+        self.assertEqual(self.alerts(), [])
+        self.event("grade_view", "grade 19", user=self.bart)
+        self.assertTrue(self.alerts()[0].startswith("grade_scraping: bart"))
+
+    def test_probing_and_dashboard(self):
+        for n in range(10):
+            self.event("rbac_denied", f"GET /grades/{n}/")
+        sign_in(self.client, "admin1")
+        self.assertContains(self.client.get("/security/"), "probing: 203.0.113.5")
+
+    def test_web_login_failures_are_logged_for_the_rules(self):
+        self.client.post("/accounts/login/", {"username": "bart", "password": "wrong"})
+        self.assertTrue(AuditEvent.objects.filter(action="login_failed", detail="bart").exists())

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Transcript check | Daftar LMS{% endblock %}
+{% block content %}
+<div class="narrow">
+  {% if valid %}
+  <div class="card verified">
+    <h1>Valid transcript</h1>
+    <p>The signature matches Simpsons University's key, so these details are exactly as the university issued them.</p>
+    <p><b>{{ data.student }}</b> ({{ data.university_id }})<br><span class="muted">Issued {{ data.issued_at }}, id <code>{{ t.id }}</code></span></p>
+    <table>
+      <tr><th>Course</th><th>Title</th><th>Score</th></tr>
+      {% for g in data.grades %}<tr><td>{{ g.course }}</td><td>{{ g.title }}</td><td>{{ g.score }}</td></tr>{% endfor %}
+    </table>
+    <p class="muted">Compare these grades with the paper copy. If they differ, the paper copy has been changed.</p>
+  </div>
+  {% else %}
+  <div class="card blocked">
+    <h1>Not valid</h1>
+    <p>The record for this transcript no longer matches the university's signature. Do not rely on it, and contact the registry.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
