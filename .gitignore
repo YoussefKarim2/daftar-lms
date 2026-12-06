@@ -7,3 +7,5 @@ staticfiles/
 keys/
 logs/
 quarantine/
+.venv/
+.DS_Store
